@@ -10,6 +10,11 @@ covers: [internal/core/alternatives*.go, internal/core/lookup.go, internal/adapt
 related: [DOC-008]
 supersedes:
 superseded_by:
+sdd-id: SDD-003
+sdd-summary: "Offline base-form and spelling suggestions when a word or phrase is not found"
+sdd-status: done
+sdd-updated: 2026-12-01
+sdd-covers: [internal/core/alternatives*.go, internal/core/lookup.go, internal/adapters/offline_alternatives*.go, main.go, frontend/src/routes/+page.svelte, frontend/src/lib-api.js, frontend/src/language.js]
 ---
 
 # Inflected forms and spelling suggestions

@@ -10,6 +10,11 @@ covers: [frontend/src/**, frontend/build/**]
 related: []
 supersedes:
 superseded_by:
+sdd-id: SDD-011
+sdd-summary: "Always-visible footer and choosing the interface language"
+sdd-status: done
+sdd-updated: 2026-12-01
+sdd-covers: [frontend/src/**]
 ---
 
 # Fixed footer and interface language

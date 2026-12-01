@@ -10,6 +10,11 @@ covers: [frontend/src/**, frontend/build/**]
 related: []
 supersedes:
 superseded_by:
+sdd-id: SDD-012
+sdd-summary: "System, Light and Dark appearance selection with footer icons"
+sdd-status: done
+sdd-updated: 2026-12-01
+sdd-covers: [frontend/src/appearance.js, frontend/src/routes/+layout.js, frontend/src/routes/+page.svelte]
 ---
 
 # Appearance

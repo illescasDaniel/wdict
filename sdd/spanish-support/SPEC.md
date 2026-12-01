@@ -10,6 +10,11 @@ covers: [internal/core/bilingual*.go, internal/core/lookup.go, internal/adapters
 related: [DOC-006]
 supersedes:
 superseded_by:
+sdd-id: SDD-002
+sdd-summary: "Search English and Spanish on every query, online or with optional offline dictionaries"
+sdd-status: done
+sdd-updated: 2026-12-01
+sdd-covers: [internal/core/bilingual*.go, internal/core/lookup.go, internal/adapters/spanish.go, internal/adapters/install.go, internal/adapters/catalog.go, internal/adapters/cache.go, internal/adapters/provider.go, internal/adapters/offline.go, main.go, frontend/src/routes/+page.svelte, frontend/src/language.js]
 ---
 
 # Automatic English and Spanish lookup

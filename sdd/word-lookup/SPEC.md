@@ -10,6 +10,11 @@ covers: [internal/core/**, internal/adapters/**, frontend/src/**, main.go]
 related: [DOC-001]
 supersedes:
 superseded_by:
+sdd-id: SDD-001
+sdd-summary: "Desktop lookup window: online provider, two-level cache and in-app dictionary download"
+sdd-status: done
+sdd-updated: 2026-12-01
+sdd-covers: [internal/core/**, internal/adapters/**, frontend/src/**, main.go]
 ---
 
 # Word lookup
