@@ -12,5 +12,5 @@ Updated: 2026-11-23
 - macOS support and unsigned app packaging merged to main; Linux and macOS CI passed and uploaded the Apple silicon ZIP.
 
 ## Next
-- (User) Review the French support verification report; remaining gaps: real-window checks, older-binary rollback, French pronunciation quality, no re-grade after the G4-G9 fixes. French alternatives now take about 0.5-0.7 s on the real index (fold fast path); slower hardware has less margin under the 2 s deadline.
+- 2026-12-01: the user confirmed French support is done and works. Spec statuses are in `sdd/INDEX.md`: macOS app packaging is paused (needs more work), result ranking is done.
 - The user has verified that the native macOS GUI and audible playback work. Cross-distribution AppImage and bundled-licence checks remain open.

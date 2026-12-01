@@ -62,6 +62,12 @@ and its `specs/`, `wireframes/` and `design/` Markdown artifacts. Read its `SKIL
 One self-contained page per feature, `sdd/<feature>.html`, is the single source of truth: tabs **Design, Spec,
 Architecture, Build, Verify (QA + grade), Approvals**, always all present.
 
+**Spec index.** `sdd/INDEX.md` (generated, never edited by hand) lists every spec with its status and the code it
+covers. Before changing code, check it. `in-progress`: follow the spec and its approval gates. `paused`, `done` or
+`dropped`: the code is the truth; do not change code to match the spec, and ask the user before resuming paused work.
+`superseded`: follow the newer spec. When a spec's `sdd-*` meta tags change, run the skill's `scripts/sdd_index.py
+write`, then `check`, and fix every error.
+
 | Gate | Deliverable | Stop |
 |------|-------------|------|
 | **Design** | Design tab: outcome, flow diagram, failure IDs `F<n>`, walkthrough/simulation, five decisions (success criteria, failure handling, performance/resource budget, trust boundary, compatibility & rollout) | **Stop.** Ask for design approval. |
