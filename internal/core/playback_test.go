@@ -1,11 +1,16 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
+	"log"
+	"os"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // Verbatim failure copies (C6). The tests assert them byte for byte.
@@ -61,6 +66,13 @@ func service(voices *fakeVoices) *PronunciationAudioService {
 }
 
 const wavBytes = "WAVDATA"
+
+// audibleWAV is a valid PCM WAV with audible samples, as eSpeak writes it.
+var audibleWAV = pcmWAV(0, 8000, -8000, 8000)
+
+func spellingVoiceResult(voice, text string) map[voiceCall][]byte {
+	return map[voiceCall][]byte{{voice: voice, text: text}: audibleWAV}
+}
 
 func voiceResult(voice, text string) map[voiceCall][]byte {
 	return map[voiceCall][]byte{{voice: voice, text: text}: []byte(wavBytes)}
@@ -647,9 +659,16 @@ type piperCall struct {
 type fakePiper struct {
 	available func(Language) bool
 	name      func(Language) string
+	spelling  func(Language) string // overrides name for SpellingVoice
 	output    []byte
 	err       error
 	calls     []piperCall
+
+	mu         sync.Mutex
+	textCalls  []piperCall
+	textOutput []byte
+	textErr    error
+	textFn     func(ctx context.Context, text string) ([]byte, error) // overrides textOutput/textErr
 }
 
 func (f *fakePiper) Available(language Language) bool {
@@ -664,9 +683,25 @@ func (f *fakePiper) Voice(language Language) string {
 	}
 	return "alba"
 }
+func (f *fakePiper) SpellingVoice(language Language) string {
+	if f.spelling != nil {
+		return f.spelling(language)
+	}
+	return f.Voice(language)
+}
 func (f *fakePiper) Speak(_ context.Context, language Language, ipa string) ([]byte, error) {
 	f.calls = append(f.calls, piperCall{language: language, ipa: ipa})
 	return f.output, f.err
+}
+
+func (f *fakePiper) SpeakText(ctx context.Context, language Language, text string) ([]byte, error) {
+	f.mu.Lock()
+	f.textCalls = append(f.textCalls, piperCall{language: language, ipa: text})
+	f.mu.Unlock()
+	if f.textFn != nil {
+		return f.textFn(ctx, text)
+	}
+	return f.textOutput, f.textErr
 }
 
 func piperService(piper *fakePiper, voices *fakeVoices) *PronunciationAudioService {
@@ -790,5 +825,159 @@ func TestGivenAudioURLOnRequestWhenPiperIsAbsentThenEspeakSpeaksInsteadOfDownloa
 	// then
 	if result.Source != PlayVoice || !strings.HasPrefix(result.Audio, "data:audio/wav;base64,") {
 		t.Fatalf("result %+v", result)
+	}
+}
+
+func TestGivenSpellingWordWhenPiperInstalledThenPiperSpeaksTheHeadword(t *testing.T) {
+	// given (S1): Piper and its voice are installed, the word has no transcription
+	piper := &fakePiper{textOutput: []byte(wavBytes), name: func(Language) string { return "amy" }}
+	voices := &fakeVoices{available: true, outputs: voiceResult("en-us", "table")}
+	s := piperService(piper, voices)
+	// when
+	result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+	// then
+	if len(piper.textCalls) != 1 || piper.textCalls[0] != (piperCall{language: English, ipa: "table"}) || len(piper.calls) != 0 {
+		t.Fatalf("piper text calls %+v ipa calls %+v", piper.textCalls, piper.calls)
+	}
+	if len(voices.calls) != 0 {
+		t.Fatalf("eSpeak called despite a Piper result: %+v", voices.calls)
+	}
+	if result.Source != PlayPiper || result.Voice != "amy" || !strings.HasPrefix(result.Audio, "data:audio/wav;base64,") {
+		t.Fatalf("result %+v", result)
+	}
+}
+
+func TestGivenAlbaAndAmyInstalledWhenSpellingThenTheLabelNamesTheVoiceThatSpoke(t *testing.T) {
+	// given (S1): IPA voice is alba (first installed) but spelling speaks with amy
+	var spoke string
+	piper := &fakePiper{
+		name:     func(Language) string { return "alba" },
+		spelling: func(Language) string { return "amy" },
+		textFn: func(context.Context, string) ([]byte, error) {
+			spoke = "amy"
+			return []byte(wavBytes), nil
+		},
+	}
+	s := piperService(piper, &fakeVoices{available: true})
+	// when
+	result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+	// then
+	if result.Source != PlayPiper || result.Voice != "amy" || result.Voice != spoke {
+		t.Fatalf("result %+v spoke %q", result, spoke)
+	}
+}
+
+func TestGivenSpellingPhraseWhenPiperInstalledThenPiperSpeaksThePhrase(t *testing.T) {
+	// given (S2)
+	piper := &fakePiper{textOutput: []byte(wavBytes)}
+	s := piperService(piper, &fakeVoices{available: true})
+	// when
+	result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "New York"})
+	// then
+	if len(piper.textCalls) != 1 || piper.textCalls[0].ipa != "New York" || result.Source != PlayPiper || result.Audio == "" {
+		t.Fatalf("piper text calls %+v result %+v", piper.textCalls, result)
+	}
+}
+
+func TestGivenSpellingWordWhenPiperIsNotInstalledThenEspeakSpeaksPlainText(t *testing.T) {
+	// given (S3/F1): no Piper voice for the language
+	piper := &fakePiper{available: func(Language) bool { return false }, textOutput: []byte(wavBytes)}
+	voices := &fakeVoices{available: true, outputs: spellingVoiceResult("en-us", "table")}
+	s := piperService(piper, voices)
+	// when
+	result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+	// then: today's eSpeak plain-text output, Piper never asked
+	if len(piper.textCalls) != 0 || result.Source != PlayVoice || result.Voice != "en-us" || result.Audio != audioDataURI("audio/wav", audibleWAV) {
+		t.Fatalf("piper text calls %+v result %+v", piper.textCalls, result)
+	}
+}
+
+func TestGivenSpellingWordWhenPiperFailsThenEspeakAudioPlays(t *testing.T) {
+	// given (S4/F2): the phonemiser errors; also an empty output is a failure
+	cases := map[string]*fakePiper{
+		"error": {textErr: errors.New("phonemiser failed")},
+		"empty": {},
+	}
+	for name, piper := range cases {
+		t.Run(name, func(t *testing.T) {
+			voices := &fakeVoices{available: true, outputs: spellingVoiceResult("en-us", "table")}
+			s := piperService(piper, voices)
+			var logged bytes.Buffer
+			log.SetOutput(&logged)
+			defer log.SetOutput(os.Stderr)
+			// when
+			result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+			// then
+			if len(piper.textCalls) != 1 || result.Source != PlayVoice || result.Audio == "" || result.Message != "" {
+				t.Fatalf("piper text calls %+v result %+v", piper.textCalls, result)
+			}
+			if !strings.Contains(logged.String(), "falls back to eSpeak") {
+				t.Fatalf("failure reason not logged: %q", logged.String())
+			}
+		})
+	}
+}
+
+func TestGivenSpellingWordWhenEspeakIsMissingThenPiperStillSpeaks(t *testing.T) {
+	// given (S8/F5): Piper installed, no eSpeak-NG
+	for name, voices := range map[string]VoiceSynthesiser{"nil": nil, "unavailable": &fakeVoices{available: false}} {
+		t.Run(name, func(t *testing.T) {
+			s := &PronunciationAudioService{Piper: &fakePiper{textOutput: []byte(wavBytes)}, Voices: voices}
+			// when
+			result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+			// then
+			if result.Source != PlayPiper || result.Audio == "" {
+				t.Fatalf("result %+v", result)
+			}
+		})
+	}
+}
+
+func TestGivenSpellingWordWhenEspeakIsMissingAndPiperFailsThenNoSourceMessage(t *testing.T) {
+	// given (S9): the S8 condition and Piper fails
+	for name, voices := range map[string]VoiceSynthesiser{"nil": nil, "unavailable": &fakeVoices{available: false}} {
+		t.Run(name, func(t *testing.T) {
+			s := &PronunciationAudioService{Piper: &fakePiper{textErr: errors.New("synthesis failed")}, Voices: voices}
+			// when
+			result := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "table"})
+			// then
+			if result.Message != CopyNoSource || result.Audio != "" || result.Source != "" || result.Played {
+				t.Fatalf("result %+v", result)
+			}
+		})
+	}
+}
+
+func TestGivenRunningPiperSynthesisWhenNewerPlayStartsThenOlderIsCancelledAndOnlyNewerPlays(t *testing.T) {
+	// given (S16): the first synthesis blocks until its context is cancelled
+	started := make(chan struct{})
+	piper := &fakePiper{}
+	piper.textFn = func(ctx context.Context, text string) ([]byte, error) {
+		if text == "older" {
+			close(started)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return []byte(wavBytes), nil
+	}
+	s := piperService(piper, &fakeVoices{available: true})
+	older := make(chan PlayResult, 1)
+	go func() {
+		older <- s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "older"})
+	}()
+	<-started
+	// when
+	newer := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "newer"})
+	// then
+	select {
+	case got := <-older:
+		if got != (PlayResult{}) {
+			t.Fatalf("superseded result %+v, want empty", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("older synthesis was not cancelled")
+	}
+	if newer.Source != PlayPiper || newer.Audio == "" {
+		t.Fatalf("newer result %+v", newer)
 	}
 }

@@ -10,6 +10,8 @@ Converted 2026-11-16 from the agemem project memory (the old files and `.agemem/
 - [Releases and packaging](topics/releases-and-packaging.md) 10 notes: release workflow, AppImage, versions, CI
 
 ## Decisions
+- [The Piper runtime install writes the eSpeak NG licence text and a notice, because piper-tts contains eSpeak NG as a library](notes/piper-runtime-espeak-licence-bundled.md) 2026-12-02
+- [Words and phrases without transcription are spoken by Piper from their spelling with a warning icon, reversing the eSpeak-only spelling path](notes/spelling-words-use-piper.md) 2026-12-02
 - [French support includes automatic lookup, a French interface, a French Piper voice and bounded morphology alternatives](notes/french-language-support-scope.md) 2026-11-21
 - [AppImage is built with the pinned Wails v3.0.0 generator plus scripts/build-appimage.sh; l](notes/appimage-wails3-generator.md) 2026-10-27
 - [wdict is a Linux-first desktop dictionary built with Wails v3, Go and SvelteKit, English a](notes/dictionary-app-direction.md) 2026-10-27

@@ -41,20 +41,20 @@ A downloaded AppImage may require FUSE. Alternatively run `./wdict-x86_64.AppIma
 Install Go 1.26.4 or newer and the platform system prerequisites above (Node.js is not required). On Linux, run:
 
 ```sh
-go install -tags gtk3 github.com/illescasDaniel/wdict@v0.8.3
+go install -tags gtk3 github.com/illescasDaniel/wdict@v0.11.0
 wdict
 ```
 
 On macOS, the GTK build tag is unnecessary:
 
 ```sh
-go install github.com/illescasDaniel/wdict@v0.8.3
+go install github.com/illescasDaniel/wdict@v0.11.0
 wdict
 ```
 
 To update later, rerun `go install` with the desired newer version (or use `@latest`); it replaces the executable in the same Go binary directory.
 
-Go installs the executable to `GOBIN` (or `GOPATH/bin`, normally `~/go/bin`, if `GOBIN` is unset), which must be on your `PATH`. On Linux, GTK and WebKit libraries must also be installed at runtime. The frontend is embedded; Node.js is not needed for `go install`. This does not create a desktop launcher or macOS app bundle. The v0.8.3 release predates the macOS pronunciation changes on main. The `gtk3` tag selects GTK 3 / WebKit2GTK 4.1.
+Go installs the executable to `GOBIN` (or `GOPATH/bin`, normally `~/go/bin`, if `GOBIN` is unset), which must be on your `PATH`. On Linux, GTK and WebKit libraries must also be installed at runtime. The frontend is embedded; Node.js is not needed for `go install`. This does not create a desktop launcher or macOS app bundle. The `gtk3` tag selects GTK 3 / WebKit2GTK 4.1.
 
 ## Build the macOS app
 

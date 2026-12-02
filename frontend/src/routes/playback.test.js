@@ -295,6 +295,40 @@ describe("playback controller", () => {
     ).toEqual([spelling, baseRequest]);
   });
 
+  it("given_older_native_play_pending_when_newer_play_resolves_first_then_late_older_result_changes_nothing", async () => {
+    // given
+    const pending = [];
+    call.mockImplementation((method) =>
+      method === "PlayPronunciation"
+        ? new Promise((resolve) => pending.push(resolve))
+        : Promise.resolve(),
+    );
+    const older = controller.play("item-a", baseRequest);
+    const newer = controller.play("item-b", baseRequest);
+    // when: the newer play resolves first and is applied
+    pending[1]({ Played: true, Audio: "", Source: "piper", Voice: "alba" });
+    await newer;
+    const afterNewer = tracked.current();
+    expect(afterNewer.playing).toBeNull();
+    expect(afterNewer.voices["item-b"]).toEqual({
+      Source: "piper",
+      Voice: "alba",
+    });
+    const updates = tracked.states.length;
+    // when: the superseded older play resolves late (audio and voice)
+    pending[0]({
+      Audio: "data:audio/wav;base64,AAAA",
+      Source: "espeak",
+      Voice: "en-us",
+    });
+    await older;
+    // then: no state update, no voice for A, no audio element
+    expect(tracked.states).toHaveLength(updates);
+    expect(tracked.current()).toBe(afterNewer);
+    expect(tracked.current().voices["item-a"]).toBeUndefined();
+    expect(audioFactory.created).toHaveLength(0);
+  });
+
   it("given_pending_spelling_when_reset_cancels_then_late_audio_is_discarded", async () => {
     // given
     let resolve;

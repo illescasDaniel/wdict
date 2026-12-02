@@ -218,6 +218,67 @@ func TestGivenPythonWhenRuntimeInstalledThenVenvPipAndManifestRun(t *testing.T) 
 	}
 }
 
+func TestGivenEmbeddedEspeakLicenceWhenComparedToPackagingCopyThenTheyAreIdentical(t *testing.T) {
+	// sync guard: the embedded copy must not drift from the AppImage one
+	// given
+	want, err := os.ReadFile(filepath.Join("..", "..", "packaging", "linux", "espeak-ng-COPYING"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// when / then
+	if !bytes.Equal(espeakCopying, want) {
+		t.Fatal("internal/adapters/piperlicenses/espeak-ng-COPYING differs from packaging/linux/espeak-ng-COPYING")
+	}
+}
+
+func TestGivenPythonWhenRuntimeInstalledThenTheEspeakLicencesAreWrittenNextToIt(t *testing.T) {
+	// given
+	dir := t.TempDir()
+	runner := &fakeCmdRunner{freezeOut: "piper-tts==1.8.0\n"}
+	i := &VoicePackInstaller{Dir: dir, runner: runner.run}
+	// when
+	err := i.Install(context.Background(), piperRuntimeID, func(core.DownloadProgress) {})
+	// then
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string][]byte{"espeak-ng-COPYING": espeakCopying, "espeak-ng-BUNDLING.txt": espeakBundling} {
+		got, err := os.ReadFile(filepath.Join(dir, "licenses", name))
+		if err != nil || len(got) == 0 || !bytes.Equal(got, want) {
+			t.Fatalf("licenses/%s: len=%d err=%v", name, len(got), err)
+		}
+	}
+}
+
+func TestGivenRuntimeInstalledBeforeLicencesWhenRuntimeInstalledThenLicencesAreWrittenWithoutPip(t *testing.T) {
+	// given: healthy runtime, no licenses/ folder; one stale file
+	dir := t.TempDir()
+	pretendRuntime(t, dir)
+	if err := os.MkdirAll(filepath.Join(dir, "licenses"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "licenses", "espeak-ng-COPYING"), []byte("stale"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeCmdRunner{}
+	i := &VoicePackInstaller{Dir: dir, runner: runner.run}
+	// when
+	err := i.Install(context.Background(), piperRuntimeID, func(core.DownloadProgress) {})
+	// then
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.calls) != 0 {
+		t.Fatalf("runner called: %v", runner.calls)
+	}
+	for name, want := range map[string][]byte{"espeak-ng-COPYING": espeakCopying, "espeak-ng-BUNDLING.txt": espeakBundling} {
+		got, err := os.ReadFile(filepath.Join(dir, "licenses", name))
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("licenses/%s: len=%d err=%v", name, len(got), err)
+		}
+	}
+}
+
 func TestGivenHealthyRuntimeWhenRuntimeInstalledThenItIsANoOp(t *testing.T) {
 	// (S5): an already-installed healthy runtime repeats nothing.
 	dir := t.TempDir()
@@ -468,4 +529,49 @@ func frenchVoiceEntry(t *testing.T) voicePackEntry {
 	}
 	t.Fatal("French voice missing from catalog")
 	return voicePackEntry{}
+}
+
+func TestGivenInstalledRuntimeWithoutLicencesWhenListedThenLicencesAreWrittenWithoutPip(t *testing.T) {
+	// given: a runtime installed before the licence files shipped
+	runner := &fakeCmdRunner{}
+	i := &VoicePackInstaller{Dir: t.TempDir(), runner: runner.run}
+	pretendRuntime(t, i.Dir)
+	// when
+	list, err := i.List(context.Background())
+	// then
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !list[0].Installed {
+		t.Fatalf("runtime entry %+v", list[0])
+	}
+	for name, want := range map[string][]byte{espeakCopyingName: espeakCopying, espeakBundlingName: espeakBundling} {
+		got, readErr := os.ReadFile(filepath.Join(i.Dir, piperLicensesDir, name))
+		if readErr != nil || !bytes.Equal(got, want) {
+			t.Fatalf("licence %s not written correctly: %v", name, readErr)
+		}
+	}
+	for _, call := range runner.calls {
+		if strings.Contains(call, " pip ") || strings.Contains(call, " install ") {
+			t.Fatalf("unexpected pip call %q", call)
+		}
+	}
+}
+
+func TestGivenLicenceWriteFailsWhenListedThenPacksAreStillReturned(t *testing.T) {
+	// given: a regular file named licenses blocks the licences directory
+	i := &VoicePackInstaller{Dir: t.TempDir()}
+	pretendRuntime(t, i.Dir)
+	if err := os.WriteFile(filepath.Join(i.Dir, piperLicensesDir), []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// when
+	list, err := i.List(context.Background())
+	// then
+	if err != nil {
+		t.Fatalf("List failed: %v", err)
+	}
+	if len(list) != len(voiceCatalog) || !list[0].Installed {
+		t.Fatalf("list %+v", list)
+	}
 }

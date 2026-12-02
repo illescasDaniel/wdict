@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - 2026-12-02
+
+- Speak words and phrases that have no transcription with the natural Piper voice, from their spelling. The play button shows a warning icon whose text says the pronunciation is unavailable in this source and is synthesised from spelling, and may not be correct. eSpeak-NG is the fallback when Piper is not installed or fails.
+- The Piper runtime install now includes the eSpeak-NG licence text and a short notice, because the Piper runtime contains eSpeak-NG.
+- Fix punctuation-only words (for example `?!` or `—`) playing silence instead of showing the failure message.
+
 ## [0.10.0] - 2026-11-23
 
 - Turn the footer language and appearance selectors into compact popup menus that take less space, with full keyboard support.

@@ -67,7 +67,7 @@ func TestGivenRealPipAndVoiceWhenInstalledThenPiperSynthesisesAudibleWAV(t *test
 	if !bytes.HasPrefix(data, []byte("RIFF")) {
 		t.Fatalf("output is not WAV: head=%q", data[:min(4, len(data))])
 	}
-	if peak := wavPeak(data); peak < 1000 {
+	if peak := core.WAVPeak(data); peak < 1000 {
 		t.Fatalf("output is (near-)silent: peak amplitude %d over %d bytes", peak, len(data))
 	}
 	// then (S9): the replay comes from the cache — the identical normalized
@@ -79,5 +79,69 @@ func TestGivenRealPipAndVoiceWhenInstalledThenPiperSynthesisesAudibleWAV(t *test
 	// (F2 shape): a non-installed language reports unavailable, never speaks
 	if piper.Available(core.Spanish) {
 		t.Fatal("spanish reported available with only an english voice")
+	}
+}
+
+// installedPiperDir returns the installed Piper data directory (never
+// downloads): WDICT_PIPER_TEST_DIR, else the default data directory.
+func installedPiperDir(t *testing.T) string {
+	t.Helper()
+	dir := os.Getenv("WDICT_PIPER_TEST_DIR")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			t.Skip("no home directory")
+		}
+		dir = filepath.Join(home, ".local", "share", "wdict", "piper")
+	}
+	piper := &PiperVoices{Dir: dir}
+	if !piper.Available(core.English) {
+		t.Skipf("no installed Piper runtime and English voice under %s", dir)
+	}
+	return dir
+}
+
+// TestGivenInstalledPiperWhenPhrasesAreSpokenAsTextThenAudibleWAVIsReturned
+// (S1/S2): the voice's own phonemiser speaks words and phrases.
+func TestGivenInstalledPiperWhenPhrasesAreSpokenAsTextThenAudibleWAVIsReturned(t *testing.T) {
+	piper := &PiperVoices{Dir: installedPiperDir(t), CacheDir: filepath.Join(t.TempDir(), "audio")}
+	for _, text := range []string{"table", "New York", "ice cream; $(id)"} {
+		started := time.Now()
+		data, err := piper.SpeakText(context.Background(), core.English, text)
+		if err != nil {
+			t.Fatalf("%q: %v", text, err)
+		}
+		t.Logf("%q took %v (%d bytes)", text, time.Since(started), len(data))
+		if !bytes.HasPrefix(data, []byte("RIFF")) || core.WAVPeak(data) < 1000 {
+			t.Fatalf("%q: not audible WAV (peak %d)", text, core.WAVPeak(data))
+		}
+		started = time.Now()
+		again, err := piper.SpeakText(context.Background(), core.English, text)
+		if err != nil || !bytes.Equal(again, data) {
+			t.Fatalf("%q replay: len=%d err=%v", text, len(again), err)
+		}
+		t.Logf("%q cached replay took %v", text, time.Since(started))
+	}
+	// no phones: punctuation only is refused before synthesis
+	if _, err := piper.SpeakText(context.Background(), core.English, "?!"); err == nil {
+		t.Fatal("punctuation-only text was synthesised")
+	}
+}
+
+// TestGivenNoEspeakBinaryOnPathWhenPiperSpeaksTextThenAudioIsStillProduced
+// (S8/F5): the venv's own phonemiser must not need a system eSpeak-NG.
+func TestGivenNoEspeakBinaryOnPathWhenPiperSpeaksTextThenAudioIsStillProduced(t *testing.T) {
+	dir := installedPiperDir(t)
+	t.Setenv("PATH", filepath.Join(dir, "venv", "bin"))
+	if _, err := exec.LookPath("espeak-ng"); err == nil {
+		t.Fatal("espeak-ng is still on the restricted PATH")
+	}
+	piper := &PiperVoices{Dir: dir}
+	data, err := piper.SpeakText(context.Background(), core.English, "table")
+	if err != nil {
+		t.Fatalf("speak without espeak-ng: %v", err)
+	}
+	if !bytes.HasPrefix(data, []byte("RIFF")) || core.WAVPeak(data) < 1000 {
+		t.Fatalf("not audible WAV (peak %d)", core.WAVPeak(data))
 	}
 }

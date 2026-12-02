@@ -62,7 +62,7 @@ func TestGivenFourMatchTiersWhenRankedThenStrongestDirectMatchFirst(t *testing.T
 
 func TestGivenSpellingModeWhenPlayingThenOnlyTextVoiceIsUsed(t *testing.T) {
 	// given
-	voices := &fakeVoices{available: true, outputs: voiceResult("es", "Car")}
+	voices := &fakeVoices{available: true, outputs: spellingVoiceResult("es", "Car")}
 	s := service(voices)
 	// when
 	got := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: Spanish, Headword: "Car", AudioURL: "https://example.com/x", Text: "/kɑː/", Label: "UK"})
@@ -116,16 +116,26 @@ func TestGivenSharedCachedCandidatesWhenSearchingEitherCaseThenEachQueryRanksInd
 	}
 }
 
-func TestGivenSpellingModeWhenPlayingEnglishThenDefaultVoiceBypassesPiper(t *testing.T) {
-	// given
-	voices := &fakeVoices{available: true, outputs: voiceResult("en-us", "Car")}
-	piper := &fakePiper{output: []byte("piper")}
+func TestGivenSpellingModeWhenPlayingEnglishThenPiperSpeaksAndWithoutPiperEspeakDoes(t *testing.T) {
+	// given: Piper installed
+	voices := &fakeVoices{available: true, outputs: spellingVoiceResult("en-us", "Car")}
+	piper := &fakePiper{textOutput: []byte("piper")}
 	s := piperService(piper, voices)
+	request := PlayRequest{Mode: PlaySpelling, Language: English, Headword: "Car", Label: "UK", Text: "/kɑː/", AudioURL: "https://example.com/audio"}
 	// when
-	got := s.Play(context.Background(), PlayRequest{Mode: PlaySpelling, Language: English, Headword: "Car", Label: "UK", Text: "/kɑː/", AudioURL: "https://example.com/audio"})
-	// then
-	if got.Source != PlayVoice || got.Voice != "en-us" || len(piper.calls) != 0 || len(voices.calls) != 1 || voices.calls[0] != (voiceCall{voice: "en-us", text: "Car"}) {
-		t.Fatalf("result %+v, piper %+v voice %+v", got, piper.calls, voices.calls)
+	got := s.Play(context.Background(), request)
+	// then: Piper speaks the headword; eSpeak is not used
+	if got.Source != PlayPiper || len(piper.textCalls) != 1 || piper.textCalls[0].ipa != "Car" || len(voices.calls) != 0 {
+		t.Fatalf("result %+v, piper %+v voice %+v", got, piper.textCalls, voices.calls)
+	}
+	// given: no Piper
+	fallback := &fakePiper{available: func(Language) bool { return false }, textOutput: []byte("piper")}
+	s = piperService(fallback, voices)
+	// when
+	got = s.Play(context.Background(), request)
+	// then: the default eSpeak voice, as before
+	if got.Source != PlayVoice || got.Voice != "en-us" || len(fallback.textCalls) != 0 || len(voices.calls) != 1 || voices.calls[0] != (voiceCall{voice: "en-us", text: "Car"}) {
+		t.Fatalf("result %+v, piper %+v voice %+v", got, fallback.textCalls, voices.calls)
 	}
 }
 
@@ -138,7 +148,7 @@ func TestGivenUnavailableSpellingVoiceWhenPlayingThenFailureCanBeRetried(t *test
 	missing := s.Play(context.Background(), request)
 	voices.available = true
 	failed := s.Play(context.Background(), request)
-	voices.outputs = voiceResult("en-us", "Car")
+	voices.outputs = spellingVoiceResult("en-us", "Car")
 	recovered := s.Play(context.Background(), request)
 	// then
 	if missing.Message != CopyNoSource || failed.Message != CopyNoSynthesis || recovered.Source != PlayVoice || len(voices.calls) != 2 {

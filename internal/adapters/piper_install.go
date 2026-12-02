@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -121,6 +122,11 @@ func (i *VoicePackInstaller) voiceInstalled(id core.VoicePackID) bool {
 func (i *VoicePackInstaller) List(_ context.Context) ([]core.VoicePack, error) {
 	pythonOK := i.probePython()
 	runtime := i.runtimeInstalled()
+	if runtime {
+		if err := i.ensureLicences(); err != nil {
+			log.Printf("piper licences: %v", err)
+		}
+	}
 	packs := make([]core.VoicePack, 0, len(voiceCatalog))
 	for _, e := range voiceCatalog {
 		record, ok := i.entry(e.id)
@@ -199,6 +205,12 @@ func (i *VoicePackInstaller) installRuntime(ctx context.Context, id core.VoicePa
 	}
 	i.report(progress, id, core.DownloadInProgress, 0, piperWheelSize)
 	if i.runtimeInstalled() {
+		// runtimes installed before the licences were bundled get them now
+		if !i.licencesCurrent() {
+			if err := i.writeLicences(); err != nil {
+				return err
+			}
+		}
 		i.report(progress, id, core.DownloadComplete, piperWheelSize, piperWheelSize)
 		return nil
 	}
@@ -225,11 +237,52 @@ func (i *VoicePackInstaller) installRuntime(ctx context.Context, id core.VoicePa
 	if err != nil {
 		return err
 	}
+	// licences first: the manifest marks the runtime installed, so a licence
+	// write failure leaves it not installed
+	if err := i.writeLicences(); err != nil {
+		return err
+	}
 	if err := writeFileAtomically(i.manifestPath(), freeze); err != nil {
 		return err
 	}
 	i.report(progress, id, core.DownloadComplete, piperWheelSize, piperWheelSize)
 	return nil
+}
+
+// licencesCurrent reports whether both licence files exist and match the
+// embedded bytes.
+func (i *VoicePackInstaller) licencesCurrent() bool {
+	dir := filepath.Join(i.Dir, piperLicensesDir)
+	for name, want := range map[string][]byte{espeakCopyingName: espeakCopying, espeakBundlingName: espeakBundling} {
+		got, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || !bytes.Equal(got, want) {
+			return false
+		}
+	}
+	return true
+}
+
+// ensureLicences brings the licence files of an installed runtime up to date,
+// so runtimes installed before the licences shipped receive them. It never
+// runs pip and never touches the voices.
+func (i *VoicePackInstaller) ensureLicences() error {
+	if !i.runtimeInstalled() || i.licencesCurrent() {
+		return nil
+	}
+	return i.writeLicences()
+}
+
+// writeLicences stores the eSpeak NG licence text and bundling notice next to
+// the runtime.
+func (i *VoicePackInstaller) writeLicences() error {
+	dir := filepath.Join(i.Dir, piperLicensesDir)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	if err := writeFileAtomically(filepath.Join(dir, espeakCopyingName), espeakCopying); err != nil {
+		return err
+	}
+	return writeFileAtomically(filepath.Join(dir, espeakBundlingName), espeakBundling)
 }
 
 // installVoice downloads both pinned files, verifies their SHA-256 and

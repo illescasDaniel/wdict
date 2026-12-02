@@ -1,0 +1,12 @@
+eSpeak NG notice for the Piper runtime
+
+The piper-tts Python package, which wdict installs from PyPI into the
+user's application data folder, contains the eSpeak NG library, unmodified,
+for phonemisation. wdict does not redistribute it. eSpeak NG is licensed
+under the GNU General Public License version 3 (GPLv3); the licence text
+is the file espeak-ng-COPYING in this folder.
+
+Upstream project: https://github.com/espeak-ng/espeak-ng
+
+The corresponding source code of eSpeak NG is available from the upstream
+repository above.

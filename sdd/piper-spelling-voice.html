@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="sdd-id" content="SDD-014">
+<meta name="sdd-summary" content="Spelling-only words use the installed Piper voice, with eSpeak-NG as the fallback">
+<meta name="sdd-status" content="done">
+<meta name="sdd-updated" content="2026-12-02">
+<meta name="sdd-covers" content="internal/core/playback_service.go">
+<meta name="sdd-covers" content="internal/core/ports.go">
+<meta name="sdd-covers" content="internal/core/wav.go">
+<meta name="sdd-covers" content="internal/adapters/piper.go">
+<meta name="sdd-covers" content="internal/adapters/piper_install.go">
+<meta name="sdd-covers" content="internal/adapters/piper_licences.go">
+<meta name="sdd-covers" content="frontend/src/routes/+page.svelte">
+<meta name="sdd-covers" content="frontend/src/language.js">
+<title>Natural voice for words without a transcription · SDD-014</title>
+<style>
+/* Tokens. Light by default; dark follows the system. Colour never carries meaning alone: every colour has a text label. */
+:root{color-scheme:light;--ink:#172b3a;--muted:#405766;--line:#b8c8ce;--accent:#126451;--paper:#fff;--wash:#edf4f3;--page:#f4f7f8;--link:#075a80;--focus:#a34b00;
+--c-teal:#14b8a6;--c-vio:#8b5cf6;--c-pink:#ec4899;--c-amb:#f59e0b;--c-grn:#22c55e;--c-blue:#3b82f6;--c-fail:#f43f5e}
+@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e4edf1;--muted:#a7bbc5;--line:#34505c;--accent:#4fe0b6;--paper:#16232b;--wash:#1b2d36;--page:#0d171c;--link:#84cff5;--focus:#ffb36b}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+a{color:var(--link)}a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+header,main,footer{max-width:68rem;margin:auto;padding:1.5rem}header{padding-top:2.5rem}
+h1{font-size:clamp(1.9rem,6vw,3rem);line-height:1.1;margin:.5rem 0 1rem;background:linear-gradient(90deg,color-mix(in srgb,var(--c-teal) 55%,var(--ink)),var(--c-vio) 55%,var(--c-pink));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+h2{line-height:1.25;color:color-mix(in srgb,var(--sc,var(--c-teal)) 60%,var(--ink))}p,li{max-width:75ch}code{overflow-wrap:anywhere}
+.badge{display:inline-block;border:1px solid var(--c-teal);background:color-mix(in srgb,var(--c-teal) 18%,transparent);color:color-mix(in srgb,var(--c-teal) 35%,var(--ink));border-radius:2rem;padding:.2rem .7rem;font-size:.9rem;font-weight:650}
+.note{border-left:4px solid var(--c-teal);padding:.7rem 1rem;background:color-mix(in srgb,var(--c-teal) 10%,transparent)}
+section{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--sc,var(--c-teal));border-radius:.75rem;padding:clamp(1rem,3vw,2rem);margin-bottom:1.2rem;scroll-margin-top:1rem}
+.gate{border-left-color:var(--c-amb)}.src,.hdr{font-size:.85rem;opacity:.8;margin:.3rem 0}
+.rep{margin:2rem 0 1rem;padding-bottom:.3rem;border-bottom:3px solid var(--c-teal)}
+nav.sub{display:flex;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}nav.sub a{text-decoration:none;font-weight:600;padding:.15rem .6rem;border-radius:2rem;background:color-mix(in srgb,var(--c-blue) 14%,transparent)}
+/* Tabs: without JavaScript every panel stays visible. */
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1.5rem}
+.tabs button{font:inherit;font-weight:700;cursor:pointer;padding:.5rem 1rem;border-radius:.6rem .6rem 0 0;border:2px solid var(--line);border-bottom:0;background:color-mix(in srgb,var(--c-blue) 8%,var(--paper));color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--paper);border-color:var(--c-teal);box-shadow:inset 0 4px 0 var(--c-teal)}
+.st{font-size:.72rem;font-weight:650;padding:.05rem .5rem;border-radius:2rem;margin-left:.3rem;border:1.5px solid var(--cc)}
+.st.ok{--cc:var(--c-grn);background:color-mix(in srgb,var(--c-grn) 16%,transparent)}.st.wait{--cc:var(--c-amb);background:color-mix(in srgb,var(--c-amb) 18%,transparent)}.st.todo{--cc:var(--c-vio);border-style:dashed}
+/* Chips: text label plus colour and line style. */
+.chip{display:inline-block;font-size:.8rem;font-weight:650;padding:.05rem .6rem;border-radius:2rem;border:1.5px solid var(--cc);background:color-mix(in srgb,var(--cc) 16%,transparent);margin:0 .4rem .3rem 0}
+.chip.chg{--cc:var(--c-amb)}.chip.ex{--cc:var(--c-blue)}.chip.new{--cc:var(--c-grn)}.chip.def{--cc:var(--c-vio);border-style:dashed}.chip.fail{--cc:var(--c-fail);border-style:dashed}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:.95rem}th,td{padding:.6rem;border-bottom:1px solid var(--line);vertical-align:top;min-width:6rem}
+thead th{border-bottom:2px solid color-mix(in srgb,var(--sc,var(--c-teal)) 60%,transparent)}caption{text-align:left;font-weight:650;padding:.5rem 0}
+details{border-top:1px solid var(--line);padding:.6rem 0}summary{cursor:pointer;font-weight:650}pre{overflow:auto;white-space:pre-wrap;background:color-mix(in srgb,var(--c-teal) 6%,var(--paper));padding:1rem;border-radius:.4rem}
+.gwt{border-left:4px solid var(--c-vio);padding-left:.8rem;margin:.4rem 0;border-top:0}
+label{display:block;font-weight:650}select{font:inherit;padding:.5rem;max-width:100%;margin:.5rem 0}.sim{border:1px solid var(--c-vio);background:color-mix(in srgb,var(--c-vio) 8%,transparent);padding:.8rem 1rem;border-radius:.4rem}.simnote{font-size:.85rem;opacity:.8}
+.hero{border:1px solid var(--line,#8884);border-radius:.6rem;padding:.6rem .8rem;margin:.6rem 0}.hero figcaption,.hero .cap{font-weight:650;font-size:.85em;margin:0 0 .3rem}
+/* Diagrams */
+.dg{display:block;width:100%;color:var(--ink);max-width:none}.dg .t{font-size:11px;fill:currentColor}.dg .h{font-size:12px;font-weight:650;fill:currentColor}.dg .tag{font-size:10px;font-weight:700;fill:currentColor}.dg .f{font-size:11px;font-weight:700;fill:color-mix(in srgb,var(--c-fail) 70%,var(--ink))}
+.dg .hd{fill:color-mix(in srgb,var(--c-teal) 22%,var(--paper));stroke:var(--c-teal);stroke-width:2}.dg .fr{fill:color-mix(in srgb,var(--c-fail) 7%,transparent);stroke:var(--c-fail);stroke-width:1.5;stroke-dasharray:6 3}
+.dg .n{fill:var(--paper);stroke:currentColor;stroke-width:1.5}.dg .n.ex{fill:color-mix(in srgb,var(--c-blue) 14%,var(--paper));stroke:var(--c-blue)}.dg .n.chg{fill:color-mix(in srgb,var(--c-amb) 20%,var(--paper));stroke:var(--c-amb);stroke-width:3.5}
+.dg .n.new{fill:color-mix(in srgb,var(--c-grn) 16%,var(--paper));stroke:var(--c-grn);stroke-width:2}.dg .n.def{fill:color-mix(in srgb,var(--c-vio) 12%,var(--paper));stroke:var(--c-vio);stroke-width:2;stroke-dasharray:5 3}
+@media(max-width:38rem){header,main,footer{padding:1rem}}
+@media print{body{background:#fff;color:#000;font-size:10pt}.tabs,nav.sub{display:none}.tabpanel[hidden]{display:block!important}section{break-inside:avoid}details>*{display:block!important}details::details-content{content-visibility:visible;display:block}h1{color:#000;background:none}}
+@media (max-width:600px){table.cards,table.cards tbody,table.cards tr,table.cards td,table.cards th{display:block;min-width:0}table.cards caption{display:block}table.cards thead{position:absolute;clip:rect(0 0 0 0);width:1px;height:1px;overflow:hidden}table.cards tr{border:1px solid var(--line,#8884);border-radius:6px;margin:6px 0;padding:4px 8px}table.cards td,table.cards th{border-bottom:0;padding:.15rem 0;overflow-wrap:anywhere}table.cards td::before{content:attr(data-label) ": ";font-weight:650}table.cards th[scope=row]{font-size:1.05em}}
+@media (max-width:600px){.dg{min-width:34rem}}
+</style>
+<!-- Compact copy of the look for inline chat rendering. Inert in the page (media "not all"); scripts/inline_view.py enables it. Uses the host theme variables when present. -->
+<style data-inline media="not all">
+:root{--teal:#14b8a6;--vio:#8b5cf6;--amb:#f59e0b;--grn:#22c55e;--blue:#3b82f6;--fail:#f43f5e;--c-teal:var(--teal);--c-vio:var(--vio);--c-pink:#ec4899;--c-amb:var(--amb);--c-grn:var(--grn);--c-blue:var(--blue);--c-fail:var(--fail)}
+html,body{background:transparent;color:var(--foreground,inherit);font:14px/1.5 var(--font-sans,system-ui);margin:0}*{box-sizing:border-box}code,pre{font-family:var(--font-mono,monospace);font-size:12px}
+pre{white-space:pre-wrap;background:var(--code-background,transparent);border:1px solid var(--border,#8884);border-radius:6px;padding:8px}
+section{border:1px solid var(--border,#8884);border-left:5px solid var(--sc,var(--c-teal));border-radius:8px;padding:6px 14px;margin:8px 0;background:var(--card,transparent)}
+h2{font-size:15px;margin:6px 0;color:color-mix(in srgb,var(--sc,var(--c-teal)) 65%,var(--foreground,currentColor))}h3{font-size:13px;margin:8px 0 4px}
+.chip{display:inline-block;font-size:11px;font-weight:650;padding:0 8px;border-radius:99px;border:1.5px solid var(--cc);background:color-mix(in srgb,var(--cc) 15%,transparent);margin:0 4px 3px 0}
+.chg{--cc:var(--amb)}.ex{--cc:var(--blue)}.new{--cc:var(--grn)}.def{--cc:var(--vio);border-style:dashed}.fail{--cc:var(--fail);border-style:dashed}
+table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{padding:4px 6px;border-bottom:1px solid var(--border,#8884);text-align:left;vertical-align:top}caption{text-align:left;font-weight:650}
+.gate{border-left-color:var(--amb)}.src,.hdr{font-size:12px;opacity:.8;margin:3px 0}.badge{display:inline-block;border:1px solid var(--teal);border-radius:99px;padding:0 8px;font-size:12px;font-weight:650}
+.hero{border:1px solid var(--border,#8884);border-radius:6px;padding:6px 10px;margin:6px 0}.hero .cap{font-weight:650;font-size:12px;margin:0 0 4px}.scroll{overflow:auto}details{margin:3px 0}summary{cursor:pointer;font-weight:650}.gwt{border-left:3px solid var(--vio);padding-left:8px}.big>summary{font-size:14px;padding:6px 0}
+.note{border-left:4px solid var(--teal);padding:4px 10px;background:color-mix(in srgb,var(--teal) 10%,transparent)}.simnote{font-size:12px;opacity:.75}
+.dg{display:block;color:var(--foreground,inherit);max-width:100%}.dg .t{font-size:11px;fill:currentColor}.dg .h{font-size:12px;font-weight:650;fill:currentColor}.dg .tag{font-size:10px;font-weight:700;fill:currentColor}.dg .f{font-size:11px;font-weight:700;fill:var(--fail)}
+.dg .hd{fill:color-mix(in srgb,var(--teal) 22%,transparent);stroke:var(--teal);stroke-width:2}.dg .fr{fill:color-mix(in srgb,var(--fail) 7%,transparent);stroke:var(--fail);stroke-width:1.5;stroke-dasharray:6 3}
+.dg .n{fill:var(--card,transparent);stroke:currentColor;stroke-width:1.5}.dg .n.ex{fill:color-mix(in srgb,var(--blue) 14%,transparent);stroke:var(--blue)}.dg .n.chg{fill:color-mix(in srgb,var(--amb) 20%,transparent);stroke:var(--amb);stroke-width:3}
+.dg .n.new{fill:color-mix(in srgb,var(--grn) 16%,transparent);stroke:var(--grn);stroke-width:2}.dg .n.def{fill:color-mix(in srgb,var(--vio) 12%,transparent);stroke:var(--vio);stroke-width:2;stroke-dasharray:5 3}
+@media (max-width:600px){table.cards,table.cards tbody,table.cards tr,table.cards td,table.cards th{display:block;min-width:0}table.cards caption{display:block}table.cards thead{position:absolute;clip:rect(0 0 0 0);width:1px;height:1px;overflow:hidden}table.cards tr{border:1px solid var(--line,#8884);border-radius:6px;margin:6px 0;padding:4px 8px}table.cards td,table.cards th{border-bottom:0;padding:.15rem 0;overflow-wrap:anywhere}table.cards td::before{content:attr(data-label) ": ";font-weight:650}table.cards th[scope=row]{font-size:1.05em}}
+@media (max-width:600px){.dg{min-width:34rem}}
+</style>
+</head>
+<body>
+<header>
+<span class="badge">SDD-014 · design, spec and architecture approved · build done · done, closed by the user 2026-12-02 · final grade PARTIAL, no FAIL · device and screen-reader checks open as follow-ups (see Verify)</span>
+<h1>Natural voice for words without a transcription</h1>
+<p>Some words have no source transcription, so the app reads them with the robotic eSpeak-NG voice. Let the installed Piper voice speak them too, keeping the pronunciation eSpeak produces today.</p>
+<p class="note"><strong>Review only.</strong> One file, one tab per phase. Walkthroughs are a <strong>Simulation</strong>; nothing is played or synthesised here. Approval happens in chat, never on this page.</p>
+<div class="tabs" role="tablist" aria-label="Phases">
+<button role="tab" id="t-design" aria-controls="p-design" aria-selected="true" data-p="design">Design <span class="st done">approved</span></button>
+<button role="tab" id="t-spec" aria-controls="p-spec" aria-selected="false" tabindex="-1" data-p="spec">Spec <span class="st done">approved</span></button>
+<button role="tab" id="t-arch" aria-controls="p-arch" aria-selected="false" tabindex="-1" data-p="arch">Architecture <span class="st done">approved</span></button>
+<button role="tab" id="t-build" aria-controls="p-build" aria-selected="false" tabindex="-1" data-p="build">Build <span class="st done">done</span></button>
+<button role="tab" id="t-verify" aria-controls="p-verify" aria-selected="false" tabindex="-1" data-p="verify">Verify <span class="st fail">needs work</span></button>
+<button role="tab" id="t-appr" aria-controls="p-appr" aria-selected="false" tabindex="-1" data-p="appr">Approvals <span class="st done">3 of 3 gates</span></button>
+</div>
+</header>
+<main>
+
+<div role="tabpanel" id="p-design" aria-labelledby="t-design" class="tabpanel">
+<nav class="sub skip-inline" aria-label="Design sections"><a href="#d-glance">At a glance</a><a href="#d-flow">Flow</a><a href="#d-paths">Explore paths</a><a href="#d-fail">Failures</a><a href="#d-alt">Alternatives</a><a href="#d-now">Current system</a><a href="#d-dec">Decisions</a><a href="#d-scope">Scope</a><a href="#d-checks">Checks</a></nav>
+<section id="d-glance" aria-labelledby="d-glance-t" style="--sc:var(--c-teal)"><h2 id="d-glance-t">At a glance</h2>
+<p><span class="chip new">changed: spelling-only playback</span><span class="chip new">changed: warning icon on play button</span><span class="chip ex">existing: Piper runtime and voices</span><span class="chip fail">F1 Piper not installed</span><span class="chip fail">F2 phonemiser error</span><span class="chip fail">F3 synthesis error</span><span class="chip fail">F4 phonemiser finds nothing</span><span class="chip fail">F5 no eSpeak-NG</span></p>
+<div class="hero"><p class="cap">Spelling-only playback (compact)</p><div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" viewBox="0 0 640 110" role="img" aria-labelledby="hg-t hg-d"><title id="hg-t">Spelling-only playback in brief</title><desc id="hg-d">A word with no transcription: the play button asks the playback service. The service tries the installed Piper voice first, and falls back to today's eSpeak audio when Piper cannot speak it.</desc><defs><marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs><rect class="n ex" x="8" y="14" width="150" height="46" rx="8"/><text class="h" x="18" y="34">Play button</text><text class="tag" x="18" y="51">EXISTING · no transcription</text><rect class="n chg" x="236" y="14" width="170" height="46" rx="8"/><text class="h" x="246" y="34">Playback service</text><text class="tag" x="246" y="51">CHANGED · tries Piper first</text><rect class="n new" x="482" y="14" width="150" height="46" rx="8"/><text class="h" x="492" y="34">Piper voice</text><text class="tag" x="492" y="51">NEW for this input</text><g stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#arh)"><path d="M158 37H236"/><path d="M406 37H482"/></g><path d="M321 60V92" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 3" fill="none" marker-end="url(#arh)"/><rect class="n ex" x="236" y="80" width="170" height="26" rx="8"/><text class="tag" x="246" y="97">EXISTING · eSpeak fallback</text></svg></div><p>Text equivalent: a play press on a word or phrase with no transcription goes to the playback service. The service tries the installed Piper voice first and falls back to today's eSpeak-NG audio. Every result made from spelling shows a warning icon on the play button.</p></div>
+<ul>
+<li><strong>Outcome:</strong> every word or phrase with no transcription can be played. With Piper installed it uses the natural voice; without Piper it plays today's eSpeak-NG audio.</li>
+<li><strong>Warning icon (Q3):</strong> the visible text “Pronunciation unavailable in this source” goes. The play button gets a warning icon. Hovering or focusing it shows “Pronunciation unavailable in this source. Synthesized from spelling.” Screen readers read the same text.</li>
+<li><strong>Mechanism (Q1):</strong> Piper's own phonemiser, the front end the voice was trained with. No system espeak-ng call and no IPA normalisation.</li>
+<li><strong>Failures:</strong> F1 to F4 fall back to today's eSpeak-NG audio. F5 (no system eSpeak-NG, Piper installed) is spoken by Piper (Q2). No failure shows a new error message; if nothing can be spoken, the failure message the app shows stays.</li>
+<li><strong>Evidence so far:</strong> Piper's phonemiser returned only phones the model accepts for 14 single words (4 voices) and for phrases (New York, rock and roll, ice-cream, de la Cruz, Dr. Who). Nothing has been synthesised or listened to yet.</li>
+<li><strong>Out of scope:</strong> the transcription (IPA) path, the voice catalogue and the Piper runtime version.</li>
+</ul>
+<details open><summary>Answers recorded from chat (5)</summary><ol>
+<li><strong>Q1.</strong> Piper's own phonemiser (default answer).</li>
+<li><strong>Q2.</strong> Yes, speak with Piper when system eSpeak-NG is missing (default answer). Build still confirms the runtime needs no eSpeak-NG binary.</li>
+<li><strong>Q3.</strong> Warning icon with hover and focus text instead of the visible text (your answer).</li>
+<li><strong>Q4.</strong> Accept small vowel differences from eSpeak-NG (default answer).</li>
+<li><strong>Q5.</strong> Try all words and phrases; the warning icon says the pronunciation may not be correct (your answer).</li>
+</ol></details>
+<p class="note gate"><strong>Design approved 2026-12-02</strong> (see Approvals).</p>
+<p class="skip-inline"><a href="#d-flow">Detailed report ↓</a></p></section>
+<h2 class="rep">Detailed report</h2>
+
+<section id="d-flow" aria-labelledby="d-flow-t" style="--sc:var(--c-blue)"><h2 id="d-flow-t">Flow: where the Piper voice would be used</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable sequence diagram"><svg class="dg" viewBox="0 0 760 292" role="img" aria-labelledby="sq-t sq-d"><title id="sq-t">Spelling-only playback sequence</title><desc id="sq-d">The play button sends the headword to the playback service. The service asks the installed Piper voice to phonemise and synthesise it. On failure F2 or F3 the service asks eSpeak-NG to speak the headword as plain text, as today. The button receives audio and its source label.</desc><defs><marker id="arq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs><g stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"><path d="M100 40V286"/><path d="M290 40V286"/><path d="M480 40V286"/><path d="M670 40V286"/></g><rect class="hd" x="25" y="8" width="150" height="32" rx="16"/><text class="h" x="100" y="29" text-anchor="middle">Play button · existing</text><rect class="hd" x="215" y="8" width="150" height="32" rx="16"/><text class="h" x="290" y="29" text-anchor="middle">Playback service · changed</text><rect class="hd" x="405" y="8" width="150" height="32" rx="16"/><text class="h" x="480" y="29" text-anchor="middle">Piper venv · new use</text><rect class="hd" x="595" y="8" width="150" height="32" rx="16"/><text class="h" x="670" y="29" text-anchor="middle">eSpeak-NG · existing</text><g stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#arq)"><path d="M100 70H290"/><path d="M290 110H480"/></g><g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#arq)"><path d="M480 150H290"/><path d="M290 190H100"/></g><text class="t" x="195" y="64" text-anchor="middle">1 play headword (spelling)</text><text class="t" x="385" y="104" text-anchor="middle">2 phonemise + synthesise</text><text class="t" x="385" y="144" text-anchor="middle">3 WAV, source Piper</text><text class="t" x="195" y="184" text-anchor="middle">4 audio, source Piper</text><rect class="fr" x="40" y="200" width="690" height="36" rx="6"/><text class="f" x="52" y="222">F1 to F4: Piper not installed, phonemiser or synthesis fails, or phonemiser finds nothing: step 5 runs instead</text><g stroke="currentColor" stroke-width="1.6" fill="none" stroke-dasharray="5 3" marker-end="url(#arq)"><path d="M290 252H670"/><path d="M670 272H290"/></g><text class="t" x="480" y="248" text-anchor="middle">5 speak headword (today)</text><text class="t" x="480" y="290" text-anchor="middle" dominant-baseline="auto">6 audio, source eSpeak</text></svg></div>
+<p>Text equivalent: the play button sends the headword or phrase to the playback service (step 1). The service asks the installed Piper voice to phonemise and synthesise it (step 2) and returns its WAV with source Piper (steps 3 and 4). If F1 to F4 applies, the service speaks the headword with eSpeak-NG as plain text (step 5) and returns source eSpeak-NG (step 6). Either way the button shows the warning icon. Only step 2 is new.</p>
+</section>
+
+<section id="d-paths" aria-labelledby="d-paths-t" style="--sc:var(--c-vio)"><h2 id="d-paths-t">Explore an outcome</h2>
+<div id="controls" hidden><label for="path">Simulation path</label><select id="path"><option value="success">Success · single word, Piper installed</option><option value="phrase">Success · phrase, Piper installed</option><option value="f1">F1 · Piper not installed</option><option value="f2">F2 · phonemiser returns an unknown phone</option><option value="f4">F4 · phonemiser finds nothing</option></select>
+<p class="sim" id="outcome" role="status" aria-live="polite" aria-atomic="true"></p></div>
+<noscript><p>The selector needs JavaScript; every outcome is listed below without it.</p></noscript>
+<details open><summary>Success · single word, Piper installed</summary><p>Headword “table”. The play button shows the warning icon, with the Piper voice label “Piper · amy”. The sound follows the phones Piper's phonemiser gives (t ˈeɪ b ə l).</p></details>
+<details open><summary>Success · phrase, Piper installed</summary><p>Phrase “New York”. Piper's phonemiser gives n j ˈu ː j ˈɔ ː k, and the natural voice speaks it, with the same warning icon. Digits are read as words by Piper (“2024” becomes “two thousand and twenty four”); eSpeak-NG may read them differently.</p></details>
+<details open><summary>F1 · Piper not installed</summary><p>The play path is today's eSpeak-NG plain text, label “eSpeak-NG · en-gb-x-rp”, with the warning icon added. No Piper call.</p></details>
+<details open><summary>F2 · phonemiser returns an unknown phone</summary><p>The adapter rejects the phones before synthesis, as it does for IPA today. eSpeak-NG audio plays with the warning icon. The reason is logged, not shown.</p></details>
+<details open><summary>F4 · phonemiser finds nothing</summary><p>A headword with no speakable characters (for example punctuation only). The Piper path is skipped; eSpeak-NG is tried; if it is also silent, the app shows its failure message.</p></details>
+<p class="simnote">Simulation: no audio is produced on this page. The listening check is part of Build.</p>
+</section>
+
+<section id="d-fail" aria-labelledby="d-fail-t" style="--sc:var(--c-fail)"><h2 id="d-fail-t">Failure inventory</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable failure table"><table class="cards"><caption>Stable failure IDs; never renumber</caption><thead><tr><th scope="col">ID</th><th scope="col">Trigger</th><th scope="col">Visible result</th><th scope="col">State after</th><th scope="col">Recovery</th></tr></thead><tbody>
+<tr><th scope="row">F1</th><td data-label="Trigger">No Piper runtime or no voice for the language</td><td data-label="Visible result">Today's eSpeak-NG audio, with the warning icon</td><td data-label="State after">Nothing new written</td><td data-label="Recovery">Install the Piper runtime and voice (existing download screen)</td></tr>
+<tr><th scope="row">F2</th><td data-label="Trigger">Phonemiser raises, or returns a phone the model does not know (combining marks are dropped as today)</td><td data-label="Visible result">eSpeak-NG audio, warning icon; reason logged</td><td data-label="State after">No Piper audio cached</td><td data-label="Recovery">None needed; the fallback is the result</td></tr>
+<tr><th scope="row">F3</th><td data-label="Trigger">Synthesis fails, exceeds the 10 s kill timeout, or writes silence</td><td data-label="Visible result">eSpeak-NG audio, warning icon; reason logged</td><td data-label="State after">Failed audio never cached</td><td data-label="Recovery">Retry on the next press</td></tr>
+<tr><th scope="row">F4</th><td data-label="Trigger">Phonemiser returns no phones (for example punctuation only)</td><td data-label="Visible result">eSpeak-NG audio if audible; otherwise the failure message the app shows (English: “Could not synthesize this word. Try again.”)</td><td data-label="State after">Nothing new</td><td data-label="Recovery">None</td></tr>
+<tr><th scope="row">F5</th><td data-label="Trigger">Piper installed but system eSpeak-NG missing</td><td data-label="Visible result">Piper audio with the warning icon; if Piper also fails, today's “no source” message</td><td data-label="State after">Nothing new</td><td data-label="Recovery">Install eSpeak-NG for the fallback path</td></tr>
+</tbody></table></div></section>
+
+<section id="d-alt" aria-labelledby="d-alt-t" style="--sc:var(--c-blue)"><h2 id="d-alt-t">Alternatives and reuse</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable alternatives table"><table><caption>Ways to give spelling-only words the Piper voice</caption><thead><tr><th scope="col">Option</th><th scope="col">How</th><th scope="col">Trade-offs</th></tr></thead><tbody>
+<tr><th scope="row">A · Piper's phonemiser (recommended)</th><td>Inside the existing venv script, call the voice's own phonemiser on the headword, check the phones against the model, then synthesise. Same process, same cache and kill timeout.</td><td>Matches the front end the voice was trained with (see memory note piper-model-input-must-match-phonemizer). No second subprocess, no system espeak-ng call, no IPA normalisation. Needs a new input mode in the Python script. Its espeak data comes from the Piper runtime already installed; licence to confirm in Architecture.</td></tr>
+<tr><th scope="row">B · System eSpeak IPA into the IPA path</th><td>Run <code>espeak-ng -q --ipa -v VOICE word</code>, then the existing NormalizePiperIPA and Piper.Speak.</td><td>Reuses the whole IPA path unchanged. But: a second subprocess per uncached word; the system voice may differ from the model's (alba uses en-gb-x-rp); the normaliser was written for Wiktionary IPA and is unverified on eSpeak output.</td></tr>
+<tr><th scope="row">C · Tune eSpeak-NG</th><td>Change rate, pitch or voice for spelling-only words.</td><td>Cheap and no new dependency, but stays robotic, which is the complaint.</td></tr>
+<tr><th scope="row">D · Do nothing</th><td>Keep the current behaviour.</td><td>No cost and no risk; the robotic voice remains.</td></tr>
+</tbody></table></div>
+<p><strong>Reuse, checked in source:</strong> the Piper runtime and voice lookup (<code>internal/adapters/piper.go</code>: <code>voiceFor</code>, <code>Available</code>, <code>Voice</code>), the audio cache and its rule that only audible WAV is cached, the 10 s timeout, the venv and <code>piperEnv</code>, and <code>VoiceForAccent</code> in <code>internal/core/playback.go</code>. Nothing in the UI needs a new component. Search scope: <code>internal/core/playback*.go</code>, <code>internal/adapters/piper*.go</code>, <code>internal/adapters/espeak.go</code>, <code>frontend/src/routes/+page.svelte</code> and <code>frontend/src/language.js</code>. A new Piper input mode is the only new interface, to be settled at the Architecture gate.</p>
+<p><strong>Recommendation:</strong> option A. It fixes the cause (the voice is never asked to speak spelling-only words) without a second engine and without guessing at normalisation. Option B is the fallback if Build shows the phonemiser cannot be used from the venv.</p>
+</section>
+
+<section id="d-now" aria-labelledby="d-now-t" style="--sc:var(--c-teal)"><h2 id="d-now-t">Current system (source-backed)</h2>
+<ul>
+<li><strong>Spelling-only playback is eSpeak-only.</strong> <code>resolve()</code> in <code>internal/core/playback_service.go</code>: when <code>Mode</code> is spelling, it checks <code>Voices.Available()</code> and calls <code>synthesise</code>, which calls <code>SpeakText</code> with the headword. Piper is not consulted on this branch.</li>
+<li><strong>Piper is used only for transcriptions.</strong> The Piper branch in <code>resolve()</code> runs on the shown IPA: <code>NormalizePiperIPA</code>, then <code>Piper.Speak</code>.</li>
+<li><strong>Piper's input contract.</strong> <code>PiperVoices.Speak(ctx, language, ipa)</code> in <code>internal/adapters/piper.go</code> takes phones, checks them against the model's <code>phoneme_id_map</code> in the venv script, and caches successful WAV under a key prefixed <code>piper:v3</code>.</li>
+<li><strong>eSpeak text path.</strong> <code>EspeakVoices.SpeakText</code> in <code>internal/adapters/espeak.go</code> speaks the text as SSML with <code>espeak-ng -m</code> and <code>--stdout</code>.</li>
+<li><strong>UI today.</strong> The visible text “Pronunciation unavailable in this source” comes from <code>pronunciationUnavailable</code> in <code>frontend/src/language.js</code> and is rendered next to the play button in <code>frontend/src/routes/+page.svelte</code>. This design replaces that visible text with the warning icon.</li>
+<li><strong>Tests that pin today's behaviour.</strong> <code>frontend/src/routes/page.test.js</code> (around lines 1196 to 1270) asserts the visible text and the spelling playback request. Go tests in <code>internal/core/playback_test.go</code> assert <code>PlayVoice</code> for the voice path. Both change in Build.</li>
+<li><strong>Docs and specs that describe the old scope.</strong> <code>docs/guides/pronunciation.md</code> (DOC-024) says play buttons read the shown IPA with Piper. SDD-006 (<code>piper-voices.html</code>, done) states the same scope. Done specs are history; this page supersedes their Piper scope.</li>
+<li><strong>Unknown.</strong> Whether the Piper runtime imports without a system eSpeak-NG binary. Not checked (Q2 depends on it).</li>
+</ul>
+</section>
+
+<section id="d-dec" aria-labelledby="d-dec-t" style="--sc:var(--c-amb)"><h2 id="d-dec-t">Proposed decisions</h2>
+<p>Proposals only, updated with your chat answers. Nothing is approved until you say so in chat.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable decisions table"><table><caption>Five decision areas</caption><thead><tr><th scope="col">Area</th><th scope="col">Proposal</th><th scope="col">Needs review</th></tr></thead><tbody>
+<tr><th scope="row">Success criteria</th><td>For a word or phrase with no transcription: with Piper installed, playback returns source Piper with audible WAV; without Piper, the bytes and label match today's eSpeak-NG path. Every such button shows the warning icon.</td><td>No pass rate is proposed. Build listens to a fixed list of words and phrases.</td></tr>
+<tr><th scope="row">Warning icon and accessibility</th><td>The icon is a separate focusable element beside the play button, with its own name. It shows “Pronunciation unavailable in this source. Synthesized from spelling.” on hover and on keyboard focus or tap, and is linked to the text for screen readers. The shape, not colour, carries the warning. The play button stays usable at 320 px.</td><td>Confirm the icon wording and tooltip placement in both themes during Build.</td></tr>
+<tr><th scope="row">Failure handling and recovery</th><td>F1 to F4 fall back to today's eSpeak-NG audio; F5 uses Piper. Failures are logged, never shown as new messages.</td><td>Confirm Build finds that the Piper runtime works without eSpeak-NG (Q2).</td></tr>
+<tr><th scope="row">Performance and resource budget</th><td>One phonemise call inside the existing Piper process per uncached headword (warm: 0 to 3 ms for the words and phrases checked). Existing 10 s kill timeout applies to longer phrases too.</td><td>Build measures synthesis time for phrases against the existing budget.</td></tr>
+<tr><th scope="row">Trust boundary and validation</th><td>The headword or phrase travels to the venv process on stdin as data, never in a shell command. Every phone is checked against the model's inventory before synthesis. No network access.</td><td>Confirm that spaces and punctuation are passed as data only.</td></tr>
+<tr><th scope="row">Compatibility and rollout</th><td>No data migration. Existing IPA audio and cache entries stay valid. Rollback is a code revert; no setting or flag is proposed.</td><td>Update DOC-024 and SDD-006 scope notes at Build (documentation only).</td></tr>
+</tbody></table></div></section>
+
+<section id="d-evidence" aria-labelledby="d-ev-t" style="--sc:var(--c-grn)"><h2 id="d-ev-t">Evidence checked for this page</h2>
+<p>Run on this machine with the installed Piper runtime (venv under the app data directory) and the four installed voices. System eSpeak-NG 1.52.0. Only inventory and phone output were checked; no audio was synthesised or heard.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable evidence table"><table><caption>Piper phonemiser output checked against each model's phone inventory</caption><thead><tr><th scope="col">Voice</th><th scope="col">Headword</th><th scope="col">Phones from Piper's phonemiser</th><th scope="col">All phones in model inventory</th></tr></thead><tbody>
+<tr><th scope="row">en_GB alba (en-gb-x-rp)</th><td>table</td><td>t ˈ eɪ b ə l</td><td>yes</td></tr>
+<tr><th scope="row">en_GB alba</th><td>Piper</td><td>p ˈ aɪ p ɐ</td><td>yes</td></tr>
+<tr><th scope="row">en_GB alba</th><td>xylophone, colonel, Ruhr, quinoa, Zoë</td><td>one line each, e.g. k ˈ ɜ ː n ə l</td><td>yes</td></tr>
+<tr><th scope="row">en_GB alba</th><td>phrase: New York</td><td>n j ˈ u ː j ˈ ɔ ː k</td><td>yes</td></tr>
+<tr><th scope="row">en_US amy (en-us)</th><td>table, xylophone, colonel, Zoë</td><td>e.g. z ˈ aɪ l ə f ˌ oʊ n</td><td>yes</td></tr>
+<tr><th scope="row">en_US amy</th><td>phrases: New York, rock and roll, ice-cream, de la Cruz, Dr. Who; 2024</td><td>e.g. n ˈ u ː j ˈ ɔ ː ɹ k; 2024 is read as words</td><td>yes</td></tr>
+<tr><th scope="row">es_ES sharvard (es)</th><td>sabana, gnocchi, Zoë</td><td>e.g. s a β ˈ a n a</td><td>yes</td></tr>
+<tr><th scope="row">fr_FR siwis (fr)</th><td>brin, brun, bonjour, Zoë</td><td>e.g. b ʁ ˈ ɛ ̃ (combining tilde is dropped by the adapter, as today)</td><td>yes</td></tr>
+</tbody></table></div>
+<p>For “table”, system eSpeak-NG gives tˈeɪbəl and Piper's phonemiser gives t ˈ eɪ b ə l, the same sounds. For “Piper”, eSpeak-NG gives pˈaɪpə and Piper gives pˈaɪpɐ: the final vowel differs (accepted, Q4). Piper's phonemiser returns nothing for an empty string, which is F4.</p>
+</section>
+
+<section id="d-scope" aria-labelledby="d-scope-t" style="--sc:var(--c-teal)"><h2 id="d-scope-t">Scope and process</h2>
+<p><strong>In scope:</strong> every word or phrase on the spelling play button, with the Piper voice when installed, and the warning icon on every spelling-based result. <strong>Out of scope:</strong> the IPA path, the voice catalogue, the Piper runtime version, and new voices.</p>
+<p><strong>Process:</strong> one bounded independent proposal review runs before architecture approval (one initial reviewer, at most one targeted re-check, default 10 minutes each). Reply <code>no design review</code> to skip it; the choice is recorded in Approvals. Your answers are not approvals; design approval is still needed.</p>
+</section>
+
+<section id="d-checks" aria-labelledby="d-checks-t" style="--sc:var(--c-blue)"><h2 id="d-checks-t">Checks run on this page</h2>
+<ul>
+<li><strong>Mechanical:</strong> <code>inline_view.py --check</code> and the index check, run before the stop (results in the chat report).</li>
+<li><strong>Source:</strong> Current system claims were read from the files listed there; line numbers were not re-verified after reading.</li>
+<li><strong>Piper:</strong> phonemiser and inventory checks as in Evidence, run locally with the installed venv; not run on macOS or in the AppImage.</li>
+<li><strong>Browser:</strong> not run. Tooltip behaviour, tab order, dark mode, print and narrow width are unverified; the page is static.</li>
+<li><strong>Not checked:</strong> synthesis audio, listening quality, synthesis time for phrases, licence wording for Piper's phonemiser, and whether the Piper runtime starts without a system eSpeak-NG binary (Q2).</li>
+</ul></section>
+</div>
+<div role="tabpanel" id="p-spec" aria-labelledby="t-spec" class="tabpanel">
+<section id="s-glance" aria-labelledby="s-glance-t" style="--sc:var(--c-teal)"><h2 id="s-glance-t">At a glance</h2>
+<p><span class="chip new">C1 spelling playback result</span><span class="chip new">C2 warning icon</span><span class="chip new">C3 text input to Piper</span><span class="chip fail">F1 to F5 covered</span><span class="chip ex">S1 to S17</span></p>
+<ul>
+<li><strong>What the user gets:</strong> a word or phrase with no transcription plays with the natural Piper voice when installed. The play button shows a warning icon; hover or focus shows “Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.”</li>
+<li><strong>Behaviour that stays the same:</strong> transcription (IPA) playback, its labels, its cache, and today's eSpeak-NG audio when Piper is absent.</li>
+<li><strong>Failures covered:</strong> F1 by S3; F2 by S4 and S5; F3 by S6; F4 by S7; F5 by S8 and S9. Boundary validation S14, cache S15, newer-play cancellation S16, regression S17.</li>
+<li><strong>Verification:</strong> Go tests with a fake Piper and a real Piper check for the listed phrases; frontend tests for the icon and its text; a listening check for a fixed word list in Build.</li>
+<li><strong>Numeric thresholds:</strong> none new. The existing 10 s Piper kill timeout applies. Build records measured times and listening results; it does not gate on a pass rate.</li>
+<li><strong>Watch in Build:</strong> the Spanish and French icon texts (drafts in the detailed report). Build confirms Q2 (Piper without a system eSpeak-NG binary); if it fails, S8 and S9 are replaced at the architecture gate.</li>
+</ul>
+<p class="note gate"><strong>Spec approved 2026-12-02</strong> (see Approvals).</p>
+</section>
+<h2 class="rep">Detailed report</h2>
+
+<section id="s-contracts" aria-labelledby="s-con-t" style="--sc:var(--c-blue)"><h2 id="s-con-t">Contracts</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable contracts table"><table class="cards"><caption>Observable contracts</caption><thead><tr><th scope="col">ID</th><th scope="col">Contract</th><th scope="col">Observable rule</th></tr></thead><tbody>
+<tr><th scope="row">C1</th><td data-label="Contract">Spelling playback result</td><td data-label="Observable rule">For a spelling request: source is piper with the voice label “Piper · &lt;voice&gt;”, or espeak with the eSpeak label. Audio is a RIFF WAV. Failure copy stays the existing no-source and no-synthesis messages.</td></tr>
+<tr><th scope="row">C2</th><td data-label="Contract">Warning icon</td><td data-label="Observable rule">Shown next to the play button for every spelling request, whatever the source. Not shown for transcription requests. Focusable; its text is linked with aria-describedby; the text appears on hover, keyboard focus and tap. Text (amended at architecture approval, Q7): EN “Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.” ES “Pronunciación no disponible en esta fuente. Sintetizada a partir de la ortografía; puede no ser correcta.” FR “Prononciation indisponible dans cette source. Synthétisée à partir de l’orthographe ; elle peut ne pas être exacte.” ES and FR are drafts for your review.</td></tr>
+<tr><th scope="row">C3</th><td data-label="Contract">Text input to Piper</td><td data-label="Observable rule">For a spelling request with Piper installed, the headword or phrase is sent as data (stdin) to the venv process; the process phonemises it with the voice's own phonemiser, checks every phone against the model inventory, then synthesises. The IPA input mode is unchanged. Digits are read as words by Piper; this is accepted and noted in the warning.</td></tr>
+</tbody></table></div></section>
+
+<section id="s-decisions" aria-labelledby="s-dec-t" style="--sc:var(--c-amb)"><h2 id="s-dec-t">Five decisions with observable thresholds</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable decision thresholds"><table class="cards"><caption>Decision areas and their observable checks</caption><thead><tr><th scope="col">Area</th><th scope="col">Observable threshold</th><th scope="col">Scenarios</th></tr></thead><tbody>
+<tr><th scope="row">Success criteria</th><td data-label="Threshold">Piper-path WAV has at least one non-zero sample and passes the existing audibility guard; the source label is Piper. Without Piper, output bytes equal today's eSpeak path for the same headword.</td><td data-label="Scenarios">S1, S2, S3, S8</td></tr>
+<tr><th scope="row">Failure handling and recovery</th><td data-label="Threshold">Every F-ID returns eSpeak-NG audio (or the existing no-source message); no new error copy; failed Piper audio is never cached; a repeat press tries Piper again.</td><td data-label="Scenarios">S4 to S9</td></tr>
+<tr><th scope="row">Performance and resource budget</th><td data-label="Threshold">No new numeric budget proposed. Existing 10 s kill timeout. Build records phonemise and synthesis times for the listening list; a second cached press makes no second synthesis call.</td><td data-label="Scenarios">S15</td></tr>
+<tr><th scope="row">Trust boundary and validation</th><td data-label="Threshold">Headword or phrase never appears in a command line; only the phone list from the model inventory reaches synthesis.</td><td data-label="Scenarios">S14, S4, S5</td></tr>
+<tr><th scope="row">Compatibility and rollout</th><td data-label="Threshold">Transcription playback output and labels unchanged; no migration; DOC-024 and SDD-006 scope notes updated in Build.</td><td data-label="Scenarios">S17</td></tr>
+</tbody></table></div></section>
+
+<section id="s-scen" aria-labelledby="s-scen-t" style="--sc:var(--c-vio)"><h2 id="s-scen-t">Scenarios</h2>
+<p>Each scenario is Given/When/Then. Failure and UI states map to IDs in the traceability table.</p>
+<details class="gwt" open><summary>S1 · single word with Piper installed</summary><p><strong>Given</strong> Piper runtime and the English voice are installed and a word has no transcription. <strong>When</strong> the user presses play on “table”. <strong>Then</strong> the result source is piper, the voice label is “Piper · amy”, the WAV is audible, and the warning icon is shown.</p></details>
+<details class="gwt" open><summary>S2 · phrase with Piper installed</summary><p><strong>Given</strong> Piper is installed and a phrase such as “New York” has no transcription. <strong>When</strong> the user presses play. <strong>Then</strong> the source is piper, the WAV is audible, and the warning icon is shown.</p></details>
+<details class="gwt" open><summary>S3 · F1 Piper not installed</summary><p><strong>Given</strong> no Piper voice is installed for the language. <strong>When</strong> the user presses play on “table”. <strong>Then</strong> the source is espeak, the bytes equal today's eSpeak plain-text output, and the warning icon is shown.</p></details>
+<details class="gwt" open><summary>S4 · F2 phonemiser raises</summary><p><strong>Given</strong> Piper is installed and its phonemiser raises an error for the headword. <strong>When</strong> the user presses play. <strong>Then</strong> eSpeak-NG audio plays, a reason is logged, and no Piper audio is cached.</p></details>
+<details class="gwt" open><summary>S5 · F2 unknown phone</summary><p><strong>Given</strong> the phonemiser returns a phone the model does not know. <strong>When</strong> the user presses play. <strong>Then</strong> the same result as S4 applies, and the rejected phone is named in the log.</p></details>
+<details class="gwt" open><summary>S6 · F3 synthesis fails, times out or is silent</summary><p><strong>Given</strong> synthesis fails, exceeds 10 s, or writes silence. <strong>When</strong> the user presses play. <strong>Then</strong> eSpeak-NG audio plays, nothing is cached, and pressing again calls Piper again.</p></details>
+<details class="gwt" open><summary>S7 · F4 phonemiser returns no phones</summary><p><strong>Given</strong> a headword of punctuation only. <strong>When</strong> the user presses play. <strong>Then</strong> eSpeak-NG is tried; if it is audible its audio plays, otherwise the existing could-not-synthesise message is shown (English: “Could not synthesize this word. Try again.”; the Spanish and French strings are in language.js as spellingNoSynthesis).</p></details>
+<details class="gwt" open><summary>S8 · F5 Piper installed, eSpeak-NG missing</summary><p><strong>Given</strong> Piper is installed and no system eSpeak-NG binary exists. <strong>When</strong> the user presses play on “table”. <strong>Then</strong> the source is piper and the warning icon is shown. Replaced at the architecture gate if Build finds Piper needs the binary.</p></details>
+<details class="gwt" open><summary>S9 · F5 and Piper also fails</summary><p><strong>Given</strong> the condition of S8 and synthesis fails. <strong>When</strong> the user presses play. <strong>Then</strong> the existing no-source message is shown and no audio plays.</p></details>
+<details class="gwt" open><summary>S10 · warning icon shows its text</summary><p><strong>Given</strong> a spelling-based result. <strong>When</strong> the pointer hovers the icon, or the icon gets keyboard focus, or it is tapped. <strong>Then</strong> the EN, ES or FR text from C2 appears, and the icon's description links to the same text.</p></details>
+<details class="gwt" open><summary>S11 · no icon on transcription playback</summary><p><strong>Given</strong> a result with a transcription. <strong>When</strong> it is shown. <strong>Then</strong> no warning icon is rendered.</p></details>
+<details class="gwt" open><summary>S12 · icon is not colour alone</summary><p><strong>Given</strong> light or dark theme. <strong>When</strong> the icon is shown. <strong>Then</strong> it has a warning shape and a visible focus outline, and its text is available without colour.</p></details>
+<details class="gwt" open><summary>S13 · narrow layout</summary><p><strong>Given</strong> a 320 px viewport. <strong>When</strong> a spelling result is shown. <strong>Then</strong> the play button and icon are both visible and no horizontal scrolling is needed.</p></details>
+<details class="gwt" open><summary>S14 · headword passed as data</summary><p><strong>Given</strong> a phrase containing spaces, punctuation and shell metacharacters. <strong>When</strong> it is spoken with Piper. <strong>Then</strong> it is sent on stdin only; no command-line argument contains it.</p></details>
+<details class="gwt" open><summary>S15 · cached repeat press</summary><p><strong>Given</strong> a phrase was spoken successfully. <strong>When</strong> it is pressed again. <strong>Then</strong> the cached audio is used and synthesis is not called again.</p></details>
+<details class="gwt" open><summary>S16 · newer play cancels older</summary><p><strong>Given</strong> a Piper synthesis is running. <strong>When</strong> the user starts another play. <strong>Then</strong> the older synthesis is cancelled and only the newer audio plays.</p></details>
+<details class="gwt" open><summary>S17 · transcription regression</summary><p><strong>Given</strong> a word with an IPA transcription. <strong>When</strong> it is played with and without Piper. <strong>Then</strong> the source, label and output are unchanged from today.</p></details>
+</section>
+
+<section id="s-trace" aria-labelledby="s-tr-t" style="--sc:var(--c-grn)"><h2 id="s-tr-t">Traceability</h2>
+<p>Updated after build (status edit, not a re-approval). Each row names the real test or the manual check, and what QA observed.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable traceability table"><table class="cards"><caption>Design item to scenario to planned verification to actual test and result</caption><thead><tr><th scope="col">Design item</th><th scope="col">Scenario</th><th scope="col">Planned verification</th><th scope="col">Actual test, code and result</th></tr></thead><tbody>
+<tr><th scope="row">Success path, word (C1, S1)</th><td data-label="Scenario">S1</td><td data-label="Planned verification">Go unit tests with fakes; real Piper integration; listening check</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingWordWhenPiperInstalledThenPiperSpeaksTheHeadword; label: TestGivenAlbaAndAmyInstalledWhenSpellingThenTheLabelNamesTheVoiceThatSpoke. Real run: QA S1 matches (piper/amy). Listening check: not run.</td></tr>
+<tr><th scope="row">Success path, phrase (S2)</th><td data-label="Scenario">S2</td><td data-label="Planned verification">Go unit tests; real Piper integration</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingPhraseWhenPiperInstalledThenPiperSpeaksThePhrase; piper_real_integration_test.go TestGivenInstalledPiperWhenPhrasesAreSpokenAsTextThenAudibleWAVIsReturned. QA S2 matches. Listening check: not run.</td></tr>
+<tr><th scope="row">F1 Piper not installed (S3)</th><td data-label="Scenario">S3</td><td data-label="Planned verification">Go unit test: bytes equal eSpeak path</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingWordWhenPiperIsNotInstalledThenEspeakSpeaksPlainText; wav_test.go audible-regression test. QA S3 matches (byte-equal, both runs).</td></tr>
+<tr><th scope="row">F2 phonemiser error (S4)</th><td data-label="Scenario">S4</td><td data-label="Planned verification">Go unit test with fake errors; reason logged</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingWordWhenPiperFailsThenEspeakAudioPlays (error and empty cases); log assertion added in the fix round. QA S4 partial (real NUL case).</td></tr>
+<tr><th scope="row">F2 unknown phone (S5)</th><td data-label="Scenario">S5</td><td data-label="Planned verification">Go test of the venv script guard</td><td data-label="Actual test, code and result">Go test runs the real script with a stub piper package: non-zero exit, phone named, no WAV (piper_script_guard_test.go). QA's real run also matched.</td></tr>
+<tr><th scope="row">F3 synthesis failure, timeout, silence (S6)</th><td data-label="Scenario">S6</td><td data-label="Planned verification">Go unit tests with fake runner; cache assertion</td><td data-label="Actual test, code and result">piper_test.go TestGivenSpellingTextWhenSynthesisFailsTimesOutOrIsSilentThenNothingIsCachedAndTheNextPressRunsAgain. QA S6 matches (real 1 ms timeout).</td></tr>
+<tr><th scope="row">F4 phonemiser finds nothing (S7)</th><td data-label="Scenario">S7</td><td data-label="Planned verification">Go unit test: silent eSpeak output; integration refusal of punctuation-only input</td><td data-label="Actual test, code and result">wav_test.go and playback_test.go silent-output tests; piper_real_integration_test.go refusal of ?! . QA re-check: all six headwords show the failure message, no audio. Copy wording now matches the shown message (decided in chat, see Approvals).</td></tr>
+<tr><th scope="row">F5 no system eSpeak-NG (S8)</th><td data-label="Scenario">S8</td><td data-label="Planned verification">Go unit test with Voices missing; integration test with PATH limited to the venv</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingWordWhenEspeakIsMissingThenPiperStillSpeaks; piper_real_integration_test.go TestGivenNoEspeakBinaryOnPathWhenPiperSpeaksTextThenAudioIsStillProduced. QA S8 matches.</td></tr>
+<tr><th scope="row">F5 and Piper also fails (S9)</th><td data-label="Scenario">S9</td><td data-label="Planned verification">Go unit test</td><td data-label="Actual test, code and result">playback_test.go TestGivenSpellingWordWhenEspeakIsMissingAndPiperFailsThenNoSourceMessage. QA S9 matches.</td></tr>
+<tr><th scope="row">Warning icon text and link (C2, S10)</th><td data-label="Scenario">S10</td><td data-label="Planned verification">Vitest with jsdom; hover and tap not automated</td><td data-label="Actual test, code and result">page.test.js spelling icon tests (focus, linked text, ES and FR copy). Hover visibility and tap: manual only. Headless Chrome measured hover and focus; the tooltip stays inside the viewport. Touch tap not measured.</td></tr>
+<tr><th scope="row">No icon on transcription (S11)</th><td data-label="Scenario">S11</td><td data-label="Planned verification">Vitest</td><td data-label="Actual test, code and result">page.test.js given_transcription_based_entry_when_displayed_then_no_warning_icon. Passed.</td></tr>
+<tr><th scope="row">Not colour alone (S12)</th><td data-label="Scenario">S12</td><td data-label="Planned verification">Manual only</td><td data-label="Actual test, code and result">Partly measured in headless Chrome: hover and focus show the tooltip. Dark theme and focus outline not measured.</td></tr>
+<tr><th scope="row">320 px layout (S13)</th><td data-label="Scenario">S13</td><td data-label="Planned verification">Manual only</td><td data-label="Actual test, code and result">Headless Chrome at 320 px: no horizontal scroll at rest, on hover or on focus; tooltip right edge inside the viewport. Not tested on a real device.</td></tr>
+<tr><th scope="row">Headword passed as data (S14)</th><td data-label="Scenario">S14</td><td data-label="Planned verification">Go unit test: argv and stdin</td><td data-label="Actual test, code and result">piper_test.go TestGivenPhraseWithMetacharactersWhenSpokenThenItIsOnlyOnStdin. QA S14 matches (process-list polling).</td></tr>
+<tr><th scope="row">Cached repeat (S15)</th><td data-label="Scenario">S15</td><td data-label="Planned verification">Go unit test</td><td data-label="Actual test, code and result">piper_test.go TestGivenSpokenPhraseWhenPressedAgainThenTheCacheServesItWithoutSynthesis. QA S15 matches.</td></tr>
+<tr><th scope="row">Newer play cancels older (S16)</th><td data-label="Scenario">S16</td><td data-label="Planned verification">Go unit test (core); webview behaviour by reading only</td><td data-label="Actual test, code and result">playback_test.go TestGivenRunningPiperSynthesisWhenNewerPlayStartsThenOlderIsCancelledAndOnlyNewerPlays. The webview ignoring a superseded result is tested in playback.test.js. QA S16 matches.</td></tr>
+<tr><th scope="row">Transcription regression (S17)</th><td data-label="Scenario">S17</td><td data-label="Planned verification">Existing IPA tests unchanged</td><td data-label="Actual test, code and result">Existing Speak and transcription tests pass unchanged. QA S17 matches (same source and voice at HEAD and in the working tree). Audio byte counts differ between runs (Piper synthesis is not deterministic); not investigated.</td></tr>
+</tbody></table></div></section>
+
+<section id="s-out" aria-labelledby="s-out-t" style="--sc:var(--c-fail)"><h2 id="s-out-t">Out of scope</h2>
+<p>The IPA transcription path, the voice catalogue, the Piper runtime version, new voices, and changes to the AppImage eSpeak-NG bundling. The licence files written into the Piper runtime folder were added during the build; see Approvals.</p></section>
+
+<section id="s-checks" aria-labelledby="s-checks-t" style="--sc:var(--c-blue)"><h2 id="s-checks-t">Checks run on this page</h2>
+<p><code>inline_view.py --check</code> is run before the stop. Scenario text is static; the tests are listed in the traceability table. The ES and FR icon texts are drafts for review.</p></section>
+</div>
+<div role="tabpanel" id="p-arch" aria-labelledby="t-arch" class="tabpanel">
+<nav class="sub skip-inline" aria-label="Architecture sections"><a href="#a-glance">At a glance</a><a href="#a-iface">Interfaces</a><a href="#a-files">File changes</a><a href="#a-diagram">Dependencies</a><a href="#a-plan">Plan</a><a href="#a-review">Proposal review</a><a href="#a-checks">Checks</a></nav>
+<section id="a-glance" aria-labelledby="a-glance-t" style="--sc:var(--c-teal)"><h2 id="a-glance-t">At a glance</h2>
+<p><span class="chip new">new: SpeakText in the Piper adapter</span><span class="chip new">new: venv text script</span><span class="chip ex">changed: PiperVoice port, playback order, play button</span><span class="chip ex">reused: audio cache, runner, WAV checks, voice lookup</span><span class="chip fail">1 review run: 9 findings</span></p>
+<div class="hero"><p class="cap">Dependencies (compact)</p><div class="scroll" tabindex="0" role="region" aria-label="Scrollable dependency diagram"><svg class="dg" viewBox="0 0 700 300" role="img" aria-labelledby="ad-t ad-d"><title id="ad-t">Architecture for spelling-only playback</title><desc id="ad-d">The UI calls the playback service. The service calls the PiperVoice port first, then the eSpeak port. The Piper adapter runs the venv script, which phonemises the text. The eSpeak adapter and the native player are unchanged.</desc><defs><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<rect class="n chg" x="10" y="20" width="170" height="56" rx="8"/><text class="h" x="20" y="44">UI play button</text><text class="tag" x="20" y="63">CHANGED · warning icon</text>
+<rect class="n chg" x="250" y="20" width="200" height="56" rx="8"/><text class="h" x="260" y="44">Playback service</text><text class="tag" x="260" y="63">CHANGED · order in resolve()</text>
+<rect class="n chg" x="520" y="20" width="170" height="56" rx="8"/><text class="h" x="530" y="44">PiperVoice port</text><text class="tag" x="530" y="63">CHANGED · +SpeakText</text>
+<rect class="n new" x="250" y="130" width="200" height="56" rx="8"/><text class="h" x="260" y="154">Piper adapter SpeakText</text><text class="tag" x="260" y="173">NEW method · shared synthesise</text>
+<rect class="n new" x="250" y="230" width="200" height="50" rx="8"/><text class="h" x="260" y="252">venv text script</text><text class="tag" x="260" y="271">NEW constant</text>
+<rect class="n ex" x="520" y="130" width="170" height="50" rx="8"/><text class="h" x="530" y="152">eSpeak adapter</text><text class="tag" x="530" y="170">EXISTING · unchanged</text>
+<rect class="n ex" x="10" y="130" width="170" height="50" rx="8"/><text class="h" x="20" y="152">Native audio player</text><text class="tag" x="20" y="170">EXISTING · unchanged</text>
+<rect class="n def" x="520" y="230" width="170" height="50" rx="8" stroke-dasharray="5 3"/><text class="h" x="530" y="252">System eSpeak IPA</text><text class="tag" x="530" y="271">DEFERRED · option B</text>
+<g stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#ara)"><path d="M180 48H250"/><path d="M450 48H520"/><path d="M350 76V130"/><path d="M350 186V230"/></g>
+<g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ara)"><path d="M250 155H180"/><path d="M520 155H450"/></g>
+</svg></div><p>Text equivalent: the UI calls the playback service. For spelling requests the service asks the Piper port first, and only then the eSpeak port. The Piper adapter runs one venv script that phonemises the text with the voice and synthesises it. Native playback and eSpeak are unchanged.</p></div>
+<ul>
+<li><strong>Interface change:</strong> the PiperVoice port gains SpeakText(text). The IPA Speak method is unchanged.</li>
+<li><strong>Order change:</strong> in the spelling branch, Piper is tried before the eSpeak availability check. This makes F5 work with no system eSpeak-NG.</li>
+<li><strong>Review (advisory, one run):</strong> 9 findings. Six are fixed in this draft (R1, R2, R6, R7, R8, R9). Three need your answer (R3, R4, R5), listed below.</li>
+<li><strong>Q2 checked:</strong> Piper's phonemiser ran with only the venv on PATH (no espeak-ng binary). F5 is feasible; the integration test repeats this in Build.</li>
+<li><strong>Trust boundary:</strong> the text reaches the venv process on stdin as JSON. Only paths appear on the command line.</li>
+<li><strong>No new files;</strong> nothing deleted. Four build phases, tests first in each. No migration.</li>
+</ul>
+<details open><summary>Decisions recorded from chat (4)</summary><ol><li><strong>Q6.</strong> English spelling-only words use the amy voice (US accent), so only the engine changes. Rule: the installed Piper voice whose eSpeak voice matches the default eSpeak voice for that language; the first installed voice otherwise.</li><li><strong>Q7.</strong> The icon text gets the caveat “it may not be correct” (EN, ES, FR).</li><li><strong>Q8.</strong> The icon is visible at rest on every entry with no transcription.</li><li><strong>Q9.</strong> SDD-006 is marked superseded by SDD-014 at handoff, not now.</li></ol></details>
+<p class="note gate"><strong>Architecture approved 2026-12-02</strong> (see Approvals). QA and an independent grader run automatically after the build; reply <code>no QA</code> or <code>no grade</code> to skip either.</p>
+</section>
+<h2 class="rep">Detailed report</h2>
+
+<section id="a-iface" aria-labelledby="a-iface-t" style="--sc:var(--c-blue)"><h2 id="a-iface-t">Interfaces and interface diffs</h2>
+<p><strong>core/ports.go</strong> (interface diff):</p>
+<pre><code>type PiperVoice interface {
+	Available(language Language) bool                 // unchanged
+	Voice(language Language) string                   // unchanged
+	Speak(ctx context.Context, language Language, ipa string) (data []byte, err error) // unchanged: IPA path
+	SpeakText(ctx context.Context, language Language, text string) (data []byte, err error) // NEW: headword or phrase; phonemised by the voice itself
+}</code></pre>
+<p><strong>core/playback_service.go</strong>, spelling branch of resolve(). The eSpeak code is the same as today. Piper first, then eSpeak.</p>
+<pre><code>// spelling branch of resolve(), new order
+if request.Mode == PlaySpelling {
+	if s.Piper != nil &amp;&amp; s.Piper.Available(request.Language) {
+		if data, err := s.Piper.SpeakText(ctx, request.Language, request.Headword); err == nil &amp;&amp; len(data) &gt; 0 {
+			return PlayResult{Source: PlayPiper, Voice: s.Piper.Voice(request.Language)}, data
+		} else {
+			log.Printf("piper: spelling falls back to eSpeak: %v", err)
+		}
+	}
+	if s.Voices == nil || !s.Voices.Available() {
+		return PlayResult{Message: CopyNoSource}, nil
+	}
+	voice := VoiceForAccent(request.Language, "")
+	if data, ok := s.synthesise(ctx, voice, request.Headword); ok {
+		return PlayResult{Source: PlayVoice, Voice: voice}, data
+	}
+	return PlayResult{Message: CopyNoSynthesis}, nil
+}</code></pre>
+<p><strong>Supersession (R1, fixed in draft):</strong> begin() currently derives its context from context.Background(), and resolve() receives the caller's context, so a newer play never cancels an older synthesis. The change: begin takes the caller's context (keeping the 15 s deadline in main.go) and resolve receives the cancellable playback context.</p>
+<pre><code>func (s *PronunciationAudioService) begin(parent context.Context) context.Context {
+	// same lock and stopActive handling as today, with parent instead of context.Background()
+	ctx, cancel := context.WithCancel(parent)
+	s.stopActive = cancel
+	return ctx
+}
+
+// Play: playCtx := s.begin(ctx); result, wav := s.resolve(playCtx, request)</code></pre>
+<p>A superseded call returns an empty result (no message, no audio). Build verifies the webview ignores such a result (test S16). Its reasoning: a newer play already owns the button.</p>
+<p><strong>adapters/piper.go</strong>: SpeakText validates the voice and text, checks the cache key <code>piper-text:v1:&lt;voice&gt;:&lt;text&gt;</code> (separate from the IPA keys <code>piper:v3:…</code>), encodes the text as a JSON string on stdin, and calls the shared synthesise helper. Speak keeps its behaviour; its run-check-cache tail moves unchanged into synthesise.</p>
+<pre><code>func (p *PiperVoices) SpeakText(ctx context.Context, language core.Language, text string) ([]byte, error) {
+	entry := p.voiceFor(language)
+	if entry == nil {
+		return nil, errors.New("piper: no voice installed for the language")
+	}
+	if strings.TrimSpace(text) == "" {
+		return nil, errors.New("piper: no text to speak")
+	}
+	key := "piper-text:v1:" + string(entry.id) + ":" + text
+	if cache := p.disk(); cache != nil {
+		if data, ok := cache.get(key); ok {
+			return data, nil
+		}
+	}
+	input, err := json.Marshal(text) // stdin only: the text never reaches a command line
+	if err != nil {
+		return nil, fmt.Errorf("encoding Piper text: %w", err)
+	}
+	return p.synthesise(ctx, entry, key, piperTextSynthesisScript, input)
+}
+
+// synthesise is the shared run-check-cache tail used by Speak and SpeakText:
+// the venv script writes a WAV; the output must be RIFF, audible and bounded.
+func (p *PiperVoices) synthesise(ctx context.Context, entry *voicePackEntry, key, script string, input []byte) ([]byte, error) {
+	// temp WAV, run via p.runner or runDefault, Stat/size limit, read,
+	// RIFF prefix, wavPeak &gt;= 1000, cache.put(key, data)  (moved from Speak, unchanged)
+	...
+}</code></pre>
+<p><strong>Venv script</strong>: a second constant, piperTextSynthesisScript, not a mode flag on the IPA script, so the IPA script and its tests stay untouched. The guards are repeated in the new script. An empty phone list is refused before synthesis (R7, fixed in draft):</p>
+<pre><code># piperTextSynthesisScript (new constant, same guards as piperSynthesisScript)
+voice = PiperVoice.load(sys.argv[1])
+text = json.load(sys.stdin)                       # a JSON string, not a list
+phones = [p for sentence in voice.phonemize(text) for p in sentence]
+# unknown base phones abort; Mn-only marks are dropped (unchanged rule)
+# no vowel-cluster merge: phonemize() already emits clusters such as eɪ as one token
+# then phonemes_to_ids -&gt; phoneme_ids_to_audio -&gt; the same WAV writer
+# R7: if not phones: raise ValueError("no phones to speak") before phonemes_to_ids</code></pre>
+<p><strong>Frontend</strong>: no new API. The spelling request already carries Mode "spelling" and Headword. The icon and its text are UI only. The text reuses the existing key <code>spellingSynthesized</code> with the approved C2 wording (R6, fixed in draft); <code>pronunciationUnavailable</code> is removed from the spelling branch and, if no other use is found in Build, from the strings.</p>
+</section>
+
+<section id="a-files" aria-labelledby="a-files-t" style="--sc:var(--c-amber)"><h2 id="a-files-t">File changes</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable file changes table"><table class="cards"><caption>Repository-relative file changes implied by this plan</caption><thead><tr><th scope="col">Action</th><th scope="col">Path</th><th scope="col">Change</th></tr></thead><tbody>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/core/ports.go</td><td data-label="Change">PiperVoice gains SpeakText</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/core/playback_service.go</td><td data-label="Change">Spelling branch tries Piper first (F1 to F5); begin takes the caller context (R1)</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/core/playback_test.go</td><td data-label="Change">fakePiper.SpeakText; tests S1 to S4, S8, S9, S16</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/core/ranking_test.go</td><td data-label="Change">TestGivenSpellingModeWhenPlayingEnglishThenDefaultVoiceBypassesPiper (line 114 onward) asserts the old behaviour; rewritten to the approved one (R2)</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/adapters/piper.go</td><td data-label="Change">SpeakText, piperTextSynthesisScript, shared synthesise helper</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/adapters/piper_test.go</td><td data-label="Change">Fake runner tests: S6, S14, S15</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">internal/adapters/piper_real_integration_test.go</td><td data-label="Change">Integration tag: phrase synthesis; PATH-restricted run (S8)</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">frontend/src/routes/+page.svelte</td><td data-label="Change">Warning icon replaces the visible text in the spelling branch (C2)</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">frontend/src/language.js</td><td data-label="Change">spellingSynthesized takes the C2 text in EN, ES and FR (R6); pronunciationUnavailable removed if unused</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">frontend/src/routes/page.test.js</td><td data-label="Change">Spelling assertions (lines 1230 to 1244) updated; icon tests S10, S11</td></tr>
+<tr><th scope="row">Modify</th><td data-label="Path">docs/guides/pronunciation.md (DOC-024)</td><td data-label="Change">Scope sentence covers spelling-only words; its covers list and the docs index updated (the frontend files and ports.go are added to covers)</td></tr>
+<tr><th scope="row">Reuse</th><td data-label="Path">internal/adapters/piper.go: voiceFor, Available, Voice, disk, runDefault, piperEnv, wavPeak; internal/core/playback.go: VoiceForAccent; espeak.go; NativeAudioPlayer; main.go wiring (line 390)</td><td data-label="Change">Unchanged</td></tr>
+<tr><th scope="row">Not changed</th><td data-label="Path">sdd/piper-voices.html (SDD-006, done)</td><td data-label="Change">History; see Q9</td></tr>
+<tr><th scope="row">Create</th><td data-label="Path">internal/core/wav.go, internal/core/wav_test.go</td><td data-label="Change">Build-time addition: silence check for the spelling eSpeak fallback (QA Q1). Not in the approved list.</td></tr><tr><th scope="row">Delete</th><td data-label="Path">none</td><td data-label="Change">Nothing deleted</td></tr>
+</tbody></table></div>
+<p><strong>Reuse checked in source:</strong> the Piper runtime and voice lookup, the audio cache, the 10 s Piper kill timeout, the WAV checks (RIFF prefix, peak of at least 1000), and the native player. Search scope: internal/core, internal/adapters, main.go and frontend/src/routes. No new UI component.</p>
+<p><strong>Reversal recorded (R2):</strong> ranking_test.go pins that English spelling bypasses Piper. The approved design reverses that. No memory note records the earlier choice (a grep for "bypass" in memory/notes found none). At handoff, a memory note will record the reversal and supersede that behaviour.</p>
+</section>
+
+<section id="a-diagram" aria-labelledby="a-diagram-t" style="--sc:var(--c-blue)"><h2 id="a-diagram-t">Dependencies, ownership and trust boundaries</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable dependency diagram"><svg class="dg" viewBox="0 0 700 300" role="img" aria-labelledby="ad-t ad-d"><title id="ad-t">Architecture for spelling-only playback</title><desc id="ad-d">The UI calls the playback service. The service calls the PiperVoice port first, then the eSpeak port. The Piper adapter runs the venv script, which phonemises the text. The eSpeak adapter and the native player are unchanged.</desc><defs><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<rect class="n chg" x="10" y="20" width="170" height="56" rx="8"/><text class="h" x="20" y="44">UI play button</text><text class="tag" x="20" y="63">CHANGED · warning icon</text>
+<rect class="n chg" x="250" y="20" width="200" height="56" rx="8"/><text class="h" x="260" y="44">Playback service</text><text class="tag" x="260" y="63">CHANGED · order in resolve()</text>
+<rect class="n chg" x="520" y="20" width="170" height="56" rx="8"/><text class="h" x="530" y="44">PiperVoice port</text><text class="tag" x="530" y="63">CHANGED · +SpeakText</text>
+<rect class="n new" x="250" y="130" width="200" height="56" rx="8"/><text class="h" x="260" y="154">Piper adapter SpeakText</text><text class="tag" x="260" y="173">NEW method · shared synthesise</text>
+<rect class="n new" x="250" y="230" width="200" height="50" rx="8"/><text class="h" x="260" y="252">venv text script</text><text class="tag" x="260" y="271">NEW constant</text>
+<rect class="n ex" x="520" y="130" width="170" height="50" rx="8"/><text class="h" x="530" y="152">eSpeak adapter</text><text class="tag" x="530" y="170">EXISTING · unchanged</text>
+<rect class="n ex" x="10" y="130" width="170" height="50" rx="8"/><text class="h" x="20" y="152">Native audio player</text><text class="tag" x="20" y="170">EXISTING · unchanged</text>
+<rect class="n def" x="520" y="230" width="170" height="50" rx="8" stroke-dasharray="5 3"/><text class="h" x="530" y="252">System eSpeak IPA</text><text class="tag" x="530" y="271">DEFERRED · option B</text>
+<g stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#ara)"><path d="M180 48H250"/><path d="M450 48H520"/><path d="M350 76V130"/><path d="M350 186V230"/></g>
+<g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ara)"><path d="M250 155H180"/><path d="M520 155H450"/></g>
+</svg></div>
+<p>Text equivalent: UI to playback service, then the PiperVoice port (new method), then the Piper adapter and the venv text script. The service falls back to the eSpeak port. The native player and eSpeak adapter are unchanged. The eSpeak-IPA route is deferred (option B from the design). Ownership: the core owns order, supersession and failure copy; the adapter owns the subprocess and cache; the UI owns the icon.</p>
+<p><strong>Trust boundaries:</strong> the headword or phrase crosses from the UI to the core, then to the venv process on stdin as JSON. It never appears in an argument. Every phone is checked against the model before synthesis. The adapter reads files only under its data directory.</p>
+</section>
+
+<section id="a-plan" aria-labelledby="a-plan-t" style="--sc:var(--c-grn)"><h2 id="a-plan-t">Test approach, budget and phased plan</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable plan table"><table class="cards"><caption>Phases, tests first in each</caption><thead><tr><th scope="col">Phase</th><th scope="col">Work</th><th scope="col">Tests and checks</th></tr></thead><tbody>
+<tr><th scope="row">1 Core</th><td data-label="Work">ports.go, playback_service.go (order, begin), ranking_test.go rewrite</td><td data-label="Tests and checks">playback_test.go with fakes: S1 to S4, S8, S9, S16; ranking test on the new contract. Quality gate.</td></tr>
+<tr><th scope="row">2 Adapter</th><td data-label="Work">piper.go SpeakText, text script, shared synthesise helper</td><td data-label="Tests and checks">Fake runner: S6, S14, S15 and unchanged IPA tests. Integration tag: phrase synthesis, PATH-restricted run (S8), listening list recorded. Licence check (R9) recorded against the installed runtime.</td></tr>
+<tr><th scope="row">3 UI</th><td data-label="Work">+page.svelte icon, language.js strings</td><td data-label="Tests and checks">page.test.js: S10, S11. S12 and S13 are manual checks, labelled manual.</td></tr>
+<tr><th scope="row">4 Docs</th><td data-label="Work">DOC-024; docs index write and check</td><td data-label="Tests and checks">docs_index.py check; quality gate passes.</td></tr>
+</tbody></table></div>
+<p><strong>Time budget (R8, fixed in draft):</strong> main.go bounds each PlayPronunciation call at 15 s. Piper gets 10 s (its kill timeout); the eSpeak fallback gets the rest, and its plain-text attempt is capped at 5 s. The eSpeak attempt is normally very short; Build measures it on the listening list.</p>
+<p><strong>Licence (R9, owner: Phase 2):</strong> the phonemiser is part of the Piper runtime already installed; no new third-party distribution is planned. Build checked the runtime's licence files (embedded, written on install and on the download screen); result in Verify.</p>
+<p><strong>Migration order:</strong> phases 1 to 4 in that order; no data migration.</p>
+<p><strong>Explained differences from the design:</strong> (1) the design said "Piper's phonemiser" with no mechanism; the mechanism is now a separate venv script constant. (2) F5 needed the order change above. (3) The visible text is removed; its wording moves into the icon's tooltip and description. (4) Supersession now cancels older synthesis (R1), as S16 already requires.</p>
+</section>
+
+<section id="a-corr" aria-labelledby="a-corr-t" style="--sc:var(--c-amber)"><h2 id="a-corr-t">Build-time corrections (accepted in chat 2026-12-02)</h2>
+<p class="note">These changes were made during the build and are not in the approved interface diff above. They are recorded here so the page matches the code. Each needs your acceptance; none is a re-approval of anything else.</p>
+<ol>
+<li><strong>PiperVoice gains SpellingVoice(language) string.</strong> The label must name the voice that speaks (approved S1 "Piper · amy"). Voice() still names the IPA voice. Needed for Q6.</li>
+<li><strong>begin returns two contexts.</strong> begin(parent) returns (synthCtx, playCtx). synthCtx follows the caller and is cancelled by a newer play or Stop, so S16 holds. playCtx is cancelled only by a newer play or Stop, so native playback is not cut at the 15 s deadline in main.go.</li>
+<li><strong>Voice rule refined.</strong> The spelling voice matches the default eSpeak voice for the language: region compared only if the default has one (en-us matches amy; es matches Spanish voices). Falls back to the first installed voice.</li>
+<li><strong>Silence check on the spelling eSpeak fallback (QA Q1).</strong> A silent eSpeak WAV is refused, so the failure message shows. Added in internal/core/wav.go.</li>
+</ol>
+<p><strong>Decision (2026-12-02):</strong> accepted in chat as consistent with the approved architecture; see Approvals.</p>
+</section>
+<section id="a-review" aria-labelledby="a-review-t" style="--sc:var(--c-vio)"><h2 id="a-review-t">Proposal review</h2>
+<p class="note">Advisory only; not an approval. One bounded fresh-context reviewer ran before this gate. Budget used: 1 of 2 attempts (initial review); the one targeted re-check was not used. Dispositions below are the author's responses; the reviewer's text is kept as reported.</p>
+<p><strong>Receipt:</strong> role: independent proposal reviewer (design-reviewer persona). Host: Claude Code background subagent with no parent conversation history; its prompt gave the persona and page paths and the source list, not the author's reasoning. Model: claude-haiku-5-5 (the default for this agent type). Completed in about 3.5 minutes with 66 tool uses. The reviewer reports reading the persona, the reviewer-context reference, the page and the listed sources; the host did not expose a read trace, so these reads are self-reported.</p>
+<p><strong>Original paraphrase 1 (what this proposes):</strong> A play press on a word or phrase with no IPA transcription (spelling-only) should try the installed Piper voice first. Piper's own phonemiser runs inside the existing venv process and the result is synthesised there. If Piper is missing or any step fails (F1 to F4), the press falls back to today's eSpeak-NG audio. F5 (Piper installed, system eSpeak-NG absent) is spoken by Piper. Every spelling-based play button shows a warning icon whose text (hover, focus, tap) says the pronunciation is unavailable in this source and synthesised from spelling. The visible text beside the button goes. The plan adds SpeakText to the PiperVoice port, a second venv script constant, a reordered spelling branch in resolve(), and the icon, with no new files. Transcription (IPA) playback is out of scope and unchanged.</p>
+<p><strong>Original paraphrase 2 (how the existing system works, per the page):</strong> Spelling playback is eSpeak-only: the spelling branch of resolve() checks the eSpeak voice and speaks the headword, and Piper is never consulted. Piper is used only for the shown IPA. Its adapter sends phones on stdin, the venv script checks each phone against the model inventory, successful WAVs are cached under piper:v3, and a 10 s kill timeout applies. The visible text "Pronunciation unavailable in this source" sits next to the play button. Failures produce eSpeak audio or the existing no-source message, never a new error. DOC-024 and SDD-006 describe the old Piper scope.</p>
+<p><strong>Review result (reviewer):</strong> The core mechanism holds up against source, but four medium findings need an owner before architecture approval: S16 cancellation is not delivered by the planned changes, a pinned test is missing from the file list, an English accent switch is unrecorded, and the Q5 icon wording does not match the approved text.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable review findings table"><table class="cards"><caption>Findings R1 to R9 with reviewer severity and author disposition</caption><thead><tr><th scope="col">ID</th><th scope="col">Severity and owner</th><th scope="col">Reviewer finding (summary of evidence and correction)</th><th scope="col">Author disposition and reason</th></tr></thead><tbody>
+<tr><th scope="row">R1</th><td data-label="Severity and owner">Medium · Spec S16; Architecture core phase</td><td data-label="Reviewer finding">Play() passes the caller context to resolve(); begin() cancels only playback. A newer play does not cancel an older Piper synthesis. The S16 test cannot pass as written. Correction: pass the cancellable context into resolve, and define the superseded return; or reword S16.</td><td data-label="Author disposition">FIX (draft). Verified in source: playback_service.go Play() calls s.resolve(ctx, request) with the caller context. begin takes the caller context and resolve receives the cancellable one; a superseded call returns an empty result. S16 kept as approved. No gate reopened (architecture draft correction).</td></tr>
+<tr><th scope="row">R2</th><td data-label="Severity and owner">Medium · Architecture file list; Design reversal</td><td data-label="Reviewer finding">internal/core/ranking_test.go asserts English spelling bypasses Piper (lines 114 to 128). Not in the Modify list; the design did not name the reversal. Correction: add the file, rewrite the test, record the reversal.</td><td data-label="Author disposition">FIX (draft). Verified: the test asserts len(piper.calls) == 0 for English spelling. Added to Modify and to phase 1; reversal recorded above; memory note at handoff. The approved design already reverses this behaviour, so no gate reopen.</td></tr>
+<tr><th scope="row">R3</th><td data-label="Severity and owner">Medium · Design decisions; Spec S1</td><td data-label="Reviewer finding">With alba installed, English spelling words switch from the US default (en-us, pinned by tests) to the RP accent for every user. Not recorded as a decision; the Q4 answer covered vowel detail, not an accent switch. voices_catalog.go lists alba before amy; voiceFor takes the first installed voice.</td><td data-label="Author disposition">Decided as Q6. The approved walkthrough and S1 show alba, so the choice is yours: keep alba, or use amy, which is a spec wording change to S1. Recommend amy. Dependent work stops until you answer.</td></tr>
+<tr><th scope="row">R4</th><td data-label="Severity and owner">Medium · Spec C2; Design Q5 record</td><td data-label="Reviewer finding">The Q5 answer records a warning that the pronunciation may not be correct. The approved C2 text has no such caveat.</td><td data-label="Author disposition">Decided as Q7. Verified: the user's Q5 words asked for that caveat; the approved C2 text does not carry it. Adding it changes approved text, so it needs your decision and spec re-approval of the wording.</td></tr>
+<tr><th scope="row">R5</th><td data-label="Severity and owner">Low · Spec C2, S10; Design</td><td data-label="Reviewer finding">C2 says "every spelling request"; S10 says "a spelling-based result". Unclear whether the icon is visible at rest.</td><td data-label="Author disposition">Decided as Q8. The spelling button already shows at rest on entries with no transcription (the existing {:else} branch), so the icon is visible at rest there. This is a clarification of an approved rule; I ask you to confirm rather than assume it.</td></tr>
+<tr><th scope="row">R6</th><td data-label="Severity and owner">Low · Architecture language.js plan</td><td data-label="Reviewer finding">spellingSynthesized already exists with near-identical wording and is used as title and aria-describedby text. The plan adds a second near-identical key.</td><td data-label="Author disposition">FIX (draft). Reuse spellingSynthesized with the approved C2 text; no new key; pronunciationUnavailable removed if unused. Verified: page.test.js and +page.svelte use spellingSynthesized as title and description.</td></tr>
+<tr><th scope="row">R7</th><td data-label="Severity and owner">Low · Architecture script</td><td data-label="Reviewer finding">Punctuation-only headwords start a venv process; phonemize() can return an empty list. Correction: refuse empty phones in the script.</td><td data-label="Author disposition">FIX (draft). Empty text is refused in Go; an empty phone list raises before synthesis (see the script note).</td></tr>
+<tr><th scope="row">R8</th><td data-label="Severity and owner">Low · Design budget</td><td data-label="Reviewer finding">A shared 15 s deadline in main.go; Piper's 10 s leaves about 5 s for the eSpeak fallback. The page does not say so.</td><td data-label="Author disposition">FIX (draft, stated in the plan). Verified: main.go playbackDeadline is 15 s, and its comment already names Piper 10 s and eSpeak 5 s. Build measures the fallback.</td></tr>
+<tr><th scope="row">R9</th><td data-label="Severity and owner">Low · Design; Architecture open items</td><td data-label="Reviewer finding">The phonemiser data licence was carried forward as "to confirm in Architecture", with no owner.</td><td data-label="Author disposition">FIX (owner assigned): Phase 2, checked against the installed runtime's licence files, result recorded in Verify. Checked in Build; see Verify.</td></tr>
+</tbody></table></div>
+<p><strong>Reviewer's source and search coverage (kept as reported):</strong> read the persona, reviewer-context, ports.go, playback_service.go and piper.go in full; playback.go, espeak.go, main.go (360 to 420), ranking_test.go, playback_native_test.go, +page.svelte, language.js, page.test.js, pronunciation.md, piper-voices.html, INDEX.md, voices_catalog.go and the installed phonemiser code in part. Read-only commands only. Limitations reported: nothing was synthesised; Q2 and the timing were not reproduced; the phrase output, licence wording, piper_test.go and the full page.test.js were not checked. Unanswered material decisions: S16 wording (resolved above), the English voice (R3, Q6), the icon wording (R4, Q7), the resting visibility (R5, Q8) and the licence (R9).</p>
+</section>
+
+<section id="a-checks" aria-labelledby="a-checks-t" style="--sc:var(--c-blue)"><h2 id="a-checks-t">Checks run on this page</h2>
+<ul>
+<li>Q2 probe: Piper phonemiser with PATH limited to the venv (run on this machine); no espeak-ng binary on that PATH.</li>
+<li>Reviewer findings verified against source for R1 (playback_service.go Play and begin), R2 (ranking_test.go lines 114 to 128), R6 (language.js and +page.svelte), R8 (main.go playbackDeadline) and R9 (open).</li>
+<li>Code snippets are drafts, not compiled. Not checked: compilation, the Python script on real phrases, browser behaviour of the icon, and the docs covers update.</li>
+<li>Budget: one review attempt used; no targeted re-check was run. The draft fixes for R1, R7 and R8 are not yet re-checked by the reviewer; Build tests them.</li>
+</ul></section>
+</div>
+<div role="tabpanel" id="p-build" aria-labelledby="t-build" class="tabpanel">
+<section id="b-glance" aria-labelledby="b-glance-t" style="--sc:var(--c-teal)"><h2 id="b-glance-t">At a glance</h2>
+<p><span class="chip ok">quality gate: passed</span><span class="chip ok">phases 1 to 4: done</span><span class="chip ok">QA: done</span><span class="chip ex">manual checks partly; listening done by user</span></p>
+<ul>
+<li><strong>Build result:</strong> the quality gate (go tool task test) passed: frontend check 0 errors, 149 frontend tests, Go tests ok.</li>
+<li><strong>Changed:</strong> Go core and adapter (Piper text path, cancellation, voice label and rule), the warning icon in the UI, and DOC-024.</li>
+<li><strong>Corrections after architecture approval:</strong> (1) the eSpeak-equivalent voice rule now compares the region only when the default has one; (2) SpellingVoice names the voice that speaks, so the label reads "amy" when amy speaks. Both match approved S1 and Q6; the interface gained one method (see Architecture).</li>
+<li><strong>Not yet:</strong> manual visual checks S12 and S13; the listening list; the licence check (R9); S7 punctuation-only test (partial).</li>
+</ul>
+<p class="note gate"><strong>Next:</strong> QA runs now; the grader follows automatically. Nothing needs your approval.</p>
+</section>
+<h2 class="rep">Detailed report</h2>
+<section id="b-status" aria-labelledby="b-status-t" style="--sc:var(--c-blue)"><h2 id="b-status-t">Build status</h2>
+<ul>
+<li>Phase 1 core: done. Tests first, red then green. Core red check: the new core tests fail against the old playback service.</li>
+<li>Phase 2 adapter: done. Real Piper integration (installed runtime, local) passes, with the PATH-restricted run for S8.</li>
+<li>Phase 3 UI: done. The icon shows the approved C2 text (EN, ES, FR). Coder added one label key, "Warning", for the icon's accessible name (not in the approved wording; a deviation the orchestrator accepts, recorded here).</li>
+<li>Phase 4 docs: done. DOC-024 updated; docs index regenerated and checked (no errors; pre-existing staleness warnings remain).</li>
+<li>Listening check: done by the user (reported, not recorded word by word). Synthesis times measured by the coder: about 0.4 to 0.5 s per phrase; cached replay about 20 microseconds.</li>
+<li>Licence (R9): checked. The eSpeak NG licence text is embedded and written into the runtime licenses folder on install and when the download screen lists packs.</li>
+<li>Pre-existing issue, not from this change: go vet reports a copylocks error in internal/adapters/installer_lifecycle_test.go:273. The file is unchanged; the quality gate does not run vet and passes.</li>
+</ul></section>
+<section id="b-checks" aria-labelledby="b-checks-t" style="--sc:var(--c-blue)"><h2 id="b-checks-t">Checks run on this page</h2>
+<ul>
+<li>go build -tags gtk3 ./... (exit 0).</li>
+<li>go tool task test (exit 0): npm run check (455 files, 0 errors, 0 warnings); npm test (9 files, 149 tests); go test -tags gtk3 ./... (ok).</li>
+<li>Coder runs with -race on internal/core and internal/adapters; integration runs with -tags "gtk3 integration" -run Piper (local runtime).</li>
+<li>docs_index.py write and check (26 docs; no errors).</li>
+<li>Not run: touch tap, dark theme and focus outline, real-device layout, a screen reader (see the final grade).</li>
+</ul></section>
+</div>
+<div role="tabpanel" id="p-verify" aria-labelledby="t-verify" class="tabpanel">
+<section id="v-glance" aria-labelledby="v-glance-t" style="--sc:var(--c-teal)"><h2 id="v-glance-t">At a glance</h2>
+<p><span class="chip ex">final grade: PARTIAL, no FAIL</span><span class="chip ok">QA: matches except S7 (fixed)</span><span class="chip fail">Q2 decided in chat</span><span class="chip fail">layout reported fine by user; S12, S13 not measured</span></p>
+<ul>
+<li><strong>Grader (first run, Opus, history):</strong> Verdict: NEEDS WORK. The final grade is PARTIAL (see the final grade section). The code delivers S1 to S17 with sound, layered tests and a green gate, but the page's traceability table and Architecture tab misstate what was built and tested, Q2 is still an open requirement, and S12, S13, the listening list and the R9 licence check remain unverified.</li>
+<li><strong>QA (first run):</strong> Result: S1–S11 and S14–S17 match, but S7/F4 differs. A punctuation-only headword plays silent eSpeak audio instead of showing the no-source message. S12 and S13 were not run. QA re-check after fix: Result: Q1 is fixed. All six S7 headwords now show the failure message and no audio is played; S3 and S17 still match.</li>
+<li><strong>Fixed since the grade (not re-graded):</strong> G1 traceability rebuilt; G5 silence guard no longer depends on the test fixture; G6 index covers corrected; G7 tooltip takes no space when hidden; G10 S4 log assertion added. The quality gate passed after these fixes (exit 0; 149 frontend tests; Go tests ok; Piper integration tests ok).</li>
+<li><strong>Decisions (resolved, see Approvals):</strong> Q2 (S7 final copy: keep the no-synthesis message and reword S7, or change to the no-source message); G2 (accept the four build-time corrections recorded in Architecture, or re-approve the architecture); G8 (acknowledge the extra "Warning" label, which is not in the approved wording).</li>
+<li><strong>Still open:</strong> touch tap, dark theme and focus outline, a screen reader, real-device layout (see the final grade).</li>
+<li><strong>Budget:</strong> spawns used 3 of 3 for this revision (QA, targeted QA re-check, grader); fix rounds used 2 of 2. No further automatic runs. Handing over.</li>
+</ul>
+<p class="note gate"><strong>Handoff:</strong> final grade PARTIAL, no FAIL. Open items are the device and screen-reader checks listed in the final grade. The user decides whether to accept as done.</p>
+</section>
+<section id="v-final" aria-labelledby="v-final-t" style="--sc:var(--c-grn)"><h2 id="v-final-t">Final grade (fourth run, Opus, 2026-12-02)</h2>
+<p><strong>Verdict: PARTIAL.</strong> The code delivers S1 to S17 and F1 to F5, the gate is green, and the earlier findings are resolved except the record items fixed after this grade. No criterion is FAIL. Items that need a device, touch hardware or a screen reader stay open.</p>
+<p>Earlier runs: first grade NEEDS WORK; re-grade after fixes NEEDS WORK; third run after follow-ups NEEDS WORK (records and the licence path for existing installs). Those findings were fixed in code or on this page before this run.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable final grade table"><table class="cards"><caption>Criteria as graded in the final run</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Evidence</th></tr></thead><tbody>
+<tr><th scope="row">1. Every S and F ID implemented and verified</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Every S and F ID has code and a test at the right layer. S10 tap, S12 (dark theme, focus outline, contrast) and S13 on a real device are not verified. Headless Chrome covered hover, focus and width only.</td></tr>
+<tr><th scope="row">2. Five decisions honoured</th><td data-label="Score">PASS</td><td data-label="Evidence">Success, failure handling, budget, trust boundary, compatibility and R9 (licence bundled, byte-identical to the packaging copy) are met.</td></tr>
+<tr><th scope="row">3. Interfaces, dependency direction, wiring</th><td data-label="Score">PASS</td><td data-label="Evidence">SpeakText and SpellingVoice accepted in chat; begin returns two contexts; adapters depend on core (core.WAVPeak).</td></tr>
+<tr><th scope="row">4. Tests assert behaviour at the right layer</th><td data-label="Score">PASS</td><td data-label="Evidence">Core fakes; adapter fake runner, real script with a stub package, and real-runtime integration (read, not run by the grader); UI vitest; webview superseded-play test added.</td></tr>
+<tr><th scope="row">5. Production behaviour matches the design</th><td data-label="Score">PASS</td><td data-label="Evidence">Icon replaces the visible text; tooltip hidden at rest and shown on hover or focus; C2 text in EN, ES and FR; S7 copy matches the app.</td></tr>
+<tr><th scope="row">6. Scope and gate records accurate</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Approvals and decisions are correct; other Build, Verify and Architecture statements were stale (N5 to N9), corrected after this grade.</td></tr>
+<tr><th scope="row">7. Accessibility, maintainability, quality checks</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Gate exit 0 (149 frontend tests, Go ok); page lint 0 errors; single WAVPeak; 320 px no horizontal scroll (headless). Not verified: dark theme, contrast of --muted, touch tap, screen reader.</td></tr>
+</tbody></table></div>
+<p><strong>Not verified:</strong> touch tap on the icon; a real screen reader; dark theme, focus outline and contrast (S12); S13 on a real device; the listening list as a recorded word list (user-reported only); the licence text beyond the byte test; the frontend build assets against source (not rebuilt by the grader); the integration tests (read, not run by the grader).</p>
+<p><strong>Record items found in this run and fixed after it:</strong> N5 Build and Verify statements that contradicted the decisions; N6 S16 trace row now cites the new webview test; N7 header and status now agree; N8 the grader runs are listed here; N9 the Architecture file list is in the Build tab notes.</p>
+</section>
+<h2 class="rep">Detailed report</h2>
+<section id="v-grade" aria-labelledby="v-grade-t" style="--sc:var(--c-blue)"><h2 id="v-grade-t">First grade, NEEDS WORK (history; superseded by the final grade above)</h2>
+<p><strong>Verdict: NEEDS WORK</strong></p>
+<p>The code delivers S1 to S17 with sound, layered tests and a green gate, but the page's traceability table and Architecture tab misstate what was built and tested, Q2 is still an open requirement, and S12, S13, the listening list and the R9 licence check remain unverified.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable grade criteria table"><table class="cards"><caption>Criteria as graded</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Evidence</th></tr></thead><tbody>
+<tr><th scope="row">1. Every scenario and failure ID implemented and verified</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Every S and F ID has code, and nearly all have tests. Gaps: log content for S4 and S5 not asserted; S5 has no fake-runner Go test; S10 hover and tap untested; S7 copy open (G3); S12 and S13 not run.</td></tr>
+<tr><th scope="row">2. Five decisions honoured</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Success, failure handling, budget, trust boundary and compatibility met in code. The R9 licence check was not done at the time.</td></tr>
+<tr><th scope="row">3. Interfaces, dependency direction, wiring match the approved architecture</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Dependency direction fine. Delivered port and begin differ from the approved Architecture tab, and the tab did not record the differences (G1, G2).</td></tr>
+<tr><th scope="row">4. Tests assert behaviour at the right layer</th><td data-label="Score">PASS</td><td data-label="Evidence">Core uses fakes; adapter uses a fake runner plus real-runtime integration; UI uses vitest. The S16 webview behaviour is inferred from reading, not tested.</td></tr>
+<tr><th scope="row">5. Production behaviour matches the design</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Q2 open (G3); a silence guard shaped by a test fixture (G5); an extra Warning label key accepted by the orchestrator (G8); tooltip overflow risk at 320 px (G7).</td></tr>
+<tr><th scope="row">6. Scope and gate records accurate</th><td data-label="Score">FAIL</td><td data-label="Evidence">Traceability table shifted by one row and misreported S17 (G1). Architecture tab lacks the build corrections (G2). INDEX code list wrong (G6).</td></tr>
+<tr><th scope="row">7. Accessibility, maintainability, quality checks</th><td data-label="Score">PARTIAL</td><td data-label="Evidence">Gate passes; icon has a shape, focus outline and aria-describedby. No browser evidence for S12 or S13. wavPeak duplicated (G9).</td></tr>
+</tbody></table></div>
+<p><strong>Findings (headlines as graded; full text in the grader's report):</strong></p>
+<ul>
+<li><strong>G1 · Medium · requirement (record).</strong> Traceability table misaligned and misreports status. Author response: fixed (table rebuilt from the test map). Not re-graded.</li>
+<li><strong>G2 · Medium · requirement (record and gate).</strong> Architecture tab does not record build-time corrections (SpellingVoice, two contexts, voice rule, S7 guard). Author response: recorded in Architecture, section "Build-time corrections". Awaiting your acceptance or re-approval.</li>
+<li><strong>G3 · Minor · requirement (open).</strong> Q2, the S7 wording. Author response: not resolved by the author; awaiting your decision.</li>
+<li><strong>G4 · Low · implementation (open).</strong> Build work still open: R9 licence, listening list, manual S12 and S13. Author response: R9 checked (see below); listening list and manual checks not run.</li>
+<li><strong>G5 · Low · implementation.</strong> Silence guard shaped by a test fixture. Author response: fixed; the RIFF prefix condition removed and fixtures use valid audible WAV. Not re-graded.</li>
+<li><strong>G6 · Low · requirement (record).</strong> INDEX code list wrong. Author response: fixed; covers metadata corrected; index regenerated with 0 errors. Not re-graded.</li>
+<li><strong>G7 · Low · implementation (unverified risk).</strong> Hidden tooltip could cause horizontal scroll at 320 px. Author response: fixed in CSS (display none until hover or focus); build assets rebuilt; 320 px not checked in a browser. Not re-graded.</li>
+<li><strong>G8 · Low · implementation.</strong> Extra "Warning" label key accepted by the orchestrator. Author response: disclosed; needs your acknowledgement.</li>
+<li><strong>G9 · Low · implementation (maintainability).</strong> wavPeak duplicated across core and adapters. Author response: declined; the duplication is across layers and small; no behaviour risk.</li>
+<li><strong>G10 · Low · implementation (test gap).</strong> S4 log not asserted. Author response: fixed; the S4 test asserts the fallback log text. Not re-graded.</li>
+</ul>
+<p><strong>Grader's read-only limitations, kept:</strong> S12 and S13 not run; the R9 licence was not checked by the grader; the frontend build was not confirmed against source by rebuilding; the grader could not confirm host-injected instructions were excluded from its context.</p>
+</section>
+<section id="v-qa" aria-labelledby="v-qa-t" style="--sc:var(--c-blue)"><h2 id="v-qa-t">QA runs (pasted from the agents' reports)</h2>
+<p>First QA run and targeted re-check after fix round 1 are recorded in the fix section below and in the first report.</p>
+<p><strong>Targeted QA re-check (after Q1):</strong> Result: Q1 is fixed. All six S7 headwords now show the failure message and no audio is played; S3 and S17 still match. S17 audio byte counts differ between revisions (Piper synthesis is not deterministic); the same source and voice are reported.</p>
+</section>
+<section id="v-fix" aria-labelledby="v-fix-t" style="--sc:var(--c-amber)"><h2 id="v-fix-t">Fix rounds and author responses</h2>
+<p><strong>Fix round 1 (QA Q1, implementation):</strong> silent eSpeak WAV refused on the spelling branch; internal/core/wav.go added; tests added. Re-checked by QA.</p>
+<p><strong>Fix round 2 (grader findings G1, G5, G6, G7, G10; G2 and G3 left to you):</strong> described above. Quality gate passed after the round.</p>
+<p><strong>Resolved:</strong> G9 duplicate removed; core.WAVPeak is the only implementation.</p>
+<p><strong>R9 licence check:</strong> the eSpeak NG licence text is embedded and written into the Piper runtime licenses folder on install and when the download screen lists packs; a byte test checks it against the packaging copy. DOC-024 has a note. Not legal advice.</p>
+<p><strong>Not verified in this round:</strong> S12, S13 (manual); the 320 px tooltip; the listening list; whether the frontend build assets match the source by an independent rebuild.</p>
+</section>
+<section id="v-checks" aria-labelledby="v-checks-t" style="--sc:var(--c-blue)"><h2 id="v-checks-t">Checks run on this page</h2>
+<ul>
+<li>Quality gate after fix round 2: exit 0 (frontend check 0 errors, 148 tests; Go tests ok).</li>
+<li>Piper integration tests (-tags integration -run Piper): ok.</li>
+<li>Page lint: 0 errors; 1 warning (open-questions note in the Architecture detail; cosmetic).</li>
+<li>Index check: 14 pages, 0 errors.</li>
+</ul></section>
+</div><div role="tabpanel" id="p-appr" aria-labelledby="t-appr" class="tabpanel" hidden>
+<section id="a-chat-decisions" aria-labelledby="a-cd-t" style="--sc:var(--c-grn)"><h2 id="a-cd-t">Decisions in chat (2026-12-02)</h2>
+<p>Recorded from the user's chat reply "go with your recommendations" after the grade. Build-time changes are not a re-approval of the original design, spec or architecture.</p>
+<ol>
+<li><strong>Q2, failure wording for punctuation-only words:</strong> the spec now names the copy the app shows (English: “Could not synthesize this word. Try again.”, with the Spanish and French strings from language.js). S7 and F4 are reworded to match. The code is unchanged.</li>
+<li><strong>G2, build-time architecture corrections:</strong> accepted as built (SpellingVoice on the Piper port; begin returns two contexts; voice-matching refinement; silence check on the eSpeak fallback). Not re-approved as a new architecture.</li>
+<li><strong>G8, extra "Warning" label:</strong> accepted. It is the icon's accessible name, not extra on-screen text.</li>
+<li><strong>R9, licence check:</strong> the Piper runtime contains eSpeak NG as an in-process library, GPLv3. The app does not ship it in the AppImage (the AppImage bundles only the unmodified eSpeak NG command-line program). The runtime install now writes the eSpeak NG licence text (espeak-ng-COPYING) and a short notice (espeak-ng-BUNDLING.txt) into its licenses folder; both are embedded in the app. A DOC-024 note was added. The app does not redistribute the runtime; this is not legal advice.</li>
+<li><strong>Listening check:</strong> done by the user. The tooltip and sound were reported working. The layout was reported fine. No 320 px measurement was taken.</li>
+<li><strong>Closed as done (2026-12-02):</strong> the user closed SDD-014 with the final grade PARTIAL, no FAIL. Open as follow-ups, not blocking: a touch tap check on the warning icon, a screen-reader check of the icon text, and a real-device layout check at 320 px. Hover, keyboard focus, 320 px layout (en, es, fr) and axe-core checks in light and dark themes are now automated (frontend/e2e, run with go tool task e2e).</li>
+</ol>
+</section>
+
+<section id="appr" aria-labelledby="appr-t" style="--sc:var(--c-grn)"><h2 id="appr-t">Approvals</h2>
+<p class="note">Record only approvals actually received in chat, with the date, the tab content approved and the user's words. A page control never approves a gate. Workflow choices (review skips, opt-outs) are recorded separately and are not approvals.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable approvals table"><table><caption>Gate approvals</caption><thead><tr><th scope="col">Gate</th><th scope="col">Date</th><th scope="col">Approved artifact</th><th scope="col">Approval in chat</th></tr></thead><tbody>
+<tr><th scope="row">Design</th><td>2026-12-02</td><td>Design tab as on this page at approval, including the answers recorded in At a glance (Q1 to Q5)</td><td>“design approved btw”</td></tr>
+<tr><th scope="row">Spec</th><td>2026-12-02</td><td>Spec tab as on this page at approval: contracts C1 to C3, decisions, scenarios S1 to S17, traceability (all pending)</td><td>“spec approved”</td></tr>
+<tr><th scope="row">Architecture</th><td>2026-12-02</td><td>Architecture tab as on this page at approval, with decisions Q6 (amy voice rule), Q7 (caveat in icon text, C2 amended), Q8 (icon at rest), Q9 (SDD-006 supersession at handoff)</td><td>“architecture approved”, “i like your recommendations”</td></tr>
+<tr><th scope="row">Proposal review choice and budget</th><td>not recorded</td><td>One initial reviewer and at most one targeted re-check before architecture approval; cycle and attempts recorded separately from post-build verification</td><td>Workflow choice only; a request to skip is recorded here, never as a gate approval</td></tr>
+<tr><th scope="row">Automatic verification</th><td>done: QA, a targeted re-check, and four grader runs (NEEDS WORK three times, then PARTIAL); see Verify</td><td>QA and grade run after the build unless the user replies no QA or no grade</td><td></td></tr>
+</tbody></table></div></section>
+</div>
+</main>
+<footer>Single-file SDD review · no network dependencies · no live backend</footer>
+<script>
+'use strict';
+const S={success:'Success: “table” is spoken by the Piper voice; the label reads Piper · amy. Phones: t ˈ eɪ b ə l.',f1:'F1: no Piper voice installed. Today’s eSpeak-NG audio plays, labelled eSpeak-NG · en-gb-x-rp. No Piper call.',f2:'F2: the phonemiser returns a phone the model does not know. The adapter rejects it; eSpeak-NG audio plays. Reason logged.',f4:'F4: “New York” is a phrase. The Piper path is skipped; eSpeak-NG reads it as today.'};
+const sel=document.getElementById('path'),out=document.getElementById('outcome');
+const ctl=document.getElementById('controls');
+if(ctl&&sel&&out){ctl.hidden=false;sel.addEventListener('change',()=>{out.textContent=S[sel.value];});out.textContent=S[sel.value];}
+</script>
+<script>
+'use strict';
+const tabs=Array.from(document.querySelectorAll('[role=tab]'));
+const panels=Array.from(document.querySelectorAll('.tabpanel'));
+function act(p,focus,keep){tabs.forEach(t=>{const on=t.dataset.p===p;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;document.getElementById('p-'+t.dataset.p).hidden=!on;if(on&&focus)t.focus();});if(!keep){try{history.replaceState(null,'','#p-'+p)}catch(_){}}}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>act(t.dataset.p));t.addEventListener('keydown',ev=>{const k={ArrowRight:1,ArrowLeft:-1}[ev.key];if(ev.key==='Home'){ev.preventDefault();act(tabs[0].dataset.p,1)}else if(ev.key==='End'){ev.preventDefault();act(tabs[tabs.length-1].dataset.p,1)}else if(k){ev.preventDefault();act(tabs[(i+k+tabs.length)%tabs.length].dataset.p,1)}});});
+function fromHash(){const id=location.hash.slice(1);const el=id&&document.getElementById(id);const pan=el&&el.closest('.tabpanel');act(pan?pan.id.slice(2):(tabs.find(t=>t.getAttribute('aria-selected')==='true')||tabs[0]).dataset.p,false,!!pan);if(el&&pan){for(let d=el.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;el.scrollIntoView();}}
+fromHash();window.addEventListener('hashchange',fromHash);
+</script>
+<!-- Sample simulation for the example path selector. Replace it with the feature's own, or delete this block with the selector section; inline_view --check fails if it is left in an approved or done Design tab. -->
+<script>
+'use strict';
+const details=Array.from(document.querySelectorAll('details'));let prior=[];
+const tabs=Array.from(document.querySelectorAll('[role=tab]'));
+window.addEventListener('beforeprint',()=>{document.querySelectorAll('.tabpanel').forEach(p=>{p.hidden=false;});prior=details.map(d=>d.open);details.forEach(d=>{d.open=true;});});
+window.addEventListener('afterprint',()=>{details.forEach((d,i)=>{d.open=prior[i]??true;});const s=tabs.find(t=>t.getAttribute('aria-selected')==='true');if(s)s.click();});
+</script>
+</body>
+</html>

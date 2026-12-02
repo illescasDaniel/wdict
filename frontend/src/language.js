@@ -31,10 +31,10 @@ export const resources = {
       savedResult: "Saved result",
       source: "Source",
       pronunciation: "Pronunciation",
-      pronunciationUnavailable: "Pronunciation unavailable in this source",
       readWordAloud: "Read word aloud",
       spellingSynthesized:
-        "Synthesized from spelling; source pronunciation unavailable",
+        "Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.",
+      warning: "Warning",
       spellingNoSource:
         "eSpeak-NG is not available. Install it or use the AppImage to read this word.",
       spellingNoSynthesis: "Could not synthesize this word. Try again.",
@@ -131,10 +131,10 @@ export const resources = {
       savedResult: "Resultado guardado",
       source: "Fuente",
       pronunciation: "Pronunciación",
-      pronunciationUnavailable: "Pronunciación no disponible en esta fuente",
       readWordAloud: "Leer palabra en voz alta",
       spellingSynthesized:
-        "Voz sintetizada a partir de la escritura; pronunciación de la fuente no disponible",
+        "Pronunciación no disponible en esta fuente. Sintetizada a partir de la ortografía; puede no ser correcta.",
+      warning: "Advertencia",
       spellingNoSource:
         "eSpeak-NG no está disponible. Instálalo o usa la AppImage para leer esta palabra.",
       spellingNoSynthesis:
@@ -231,9 +231,10 @@ export const resources = {
       savedResult: "Résultat enregistré",
       source: "Source",
       pronunciation: "Prononciation",
-      pronunciationUnavailable: "Prononciation indisponible dans cette source",
       readWordAloud: "Lire le mot à voix haute",
-      spellingSynthesized: "Voix synthétisée à partir de l’orthographe ; prononciation de la source indisponible",
+      spellingSynthesized:
+        "Prononciation indisponible dans cette source. Synthétisée à partir de l’orthographe ; elle peut ne pas être exacte.",
+      warning: "Avertissement",
       spellingNoSource: "eSpeak-NG est indisponible. Installez-le ou utilisez l’AppImage pour lire ce mot.",
       spellingNoSynthesis: "Impossible de synthétiser ce mot. Réessayez.",
       playPronunciation: "Écouter la prononciation",

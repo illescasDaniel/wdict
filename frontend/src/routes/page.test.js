@@ -1226,14 +1226,18 @@ describe("grouped records and spelling playback", () => {
     expect(
       screen.getAllByRole("heading", { name: "English · Car" }),
     ).toHaveLength(1);
+    expect(screen.queryByText("Pronunciation unavailable in this source")).toBeNull();
+    expect(screen.getAllByText("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.")).toHaveLength(1);
+    const icon = screen.getByRole("img", { name: "Warning" });
+    expect(icon.getAttribute("tabindex")).toBe("0");
     expect(
-      screen.getAllByText("Pronunciation unavailable in this source"),
-    ).toHaveLength(1);
+      document.getElementById(icon.getAttribute("aria-describedby")).textContent,
+    ).toBe("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.");
     expect(
       screen.getAllByRole("button", { name: "Read word aloud" }),
     ).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Read word aloud" }).title).toBe(
-      "Synthesized from spelling; source pronunciation unavailable",
+      "Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.",
     );
     expect(
       document.getElementById(
@@ -1241,7 +1245,7 @@ describe("grouped records and spelling playback", () => {
           .getByRole("button", { name: "Read word aloud" })
           .getAttribute("aria-describedby"),
       ).textContent,
-    ).toBe("Synthesized from spelling; source pronunciation unavailable");
+    ).toBe("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.");
     expect(screen.getByText("language").closest("article")).toBe(
       screen.getByText("surname").closest("article"),
     );
@@ -1279,17 +1283,86 @@ describe("grouped records and spelling playback", () => {
     // when
     await fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
     // then
-    expect(
-      await screen.findByText("Pronunciación no disponible en esta fuente"),
-    ).toBeTruthy();
+    expect(await screen.findByText("Pronunciación no disponible en esta fuente. Sintetizada a partir de la ortografía; puede no ser correcta.")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Advertencia" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Leer palabra en voz alta" }),
     ).toBeTruthy();
+  });
+  it("given_french_interface_when_pronunciation_is_missing_then_warning_is_french", async () => {
+    // given
+    localStorage.clear();
+    mockBackend(async (method) =>
+      method === "Lookup"
+        ? { Status: "found", Origin: "offline", Entries: [entry] }
+        : method === "Dictionaries"
+          ? []
+          : null,
+    );
+    render(Page);
+    await chooseLanguage("fr");
+    // when
+    await fireEvent.click(screen.getByRole("button", { name: "Rechercher" }));
+    // then
+    expect(await screen.findByText("Prononciation indisponible dans cette source. Synthétisée à partir de l’orthographe ; elle peut ne pas être exacte.")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Avertissement" })).toBeTruthy();
+  });
+  it("given_spelling_only_word_when_icon_is_focused_or_hovered_then_warning_text_is_linked_and_shown", async () => {
+    // given
+    localStorage.clear();
+    mockBackend(async (method) =>
+      method === "Lookup"
+        ? { Status: "found", Origin: "offline", Entries: [entry] }
+        : method === "Dictionaries"
+          ? []
+          : null,
+    );
+    render(Page);
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await screen.findByText("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.");
+    const icon = screen.getByRole("img", { name: "Warning" });
+    const wrap = icon.closest(".warning");
+    // when
+    icon.focus();
+    // then
+    expect(document.activeElement).toBe(icon);
+    expect(wrap.querySelector("svg")).not.toBeNull();
+    expect(icon.getAttribute("aria-describedby")).toMatch(/^spelling-note-/);
+    // when
+    icon.blur();
+    await fireEvent.mouseEnter(wrap);
+    // then the text stays linked (visibility itself is CSS :hover/:focus-within, a manual check)
     expect(
-      screen.getByText(
-        "Voz sintetizada a partir de la escritura; pronunciación de la fuente no disponible",
-      ),
-    ).toBeTruthy();
+      document.getElementById(icon.getAttribute("aria-describedby")).textContent,
+    ).toBe("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.");
+  });
+  it("given_transcription_based_entry_when_displayed_then_no_warning_icon", async () => {
+    // given
+    localStorage.clear();
+    mockBackend(async (method) =>
+      method === "Lookup"
+        ? {
+            Status: "found",
+            Origin: "offline",
+            Entries: [
+              {
+                ...entry,
+                Pronunciations: [{ Text: "/həˈloʊ/", Label: "🇺🇸", LabelTitle: "General American" }],
+              },
+            ],
+          }
+        : method === "Dictionaries"
+          ? []
+          : null,
+    );
+    render(Page);
+    // when
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await screen.findByText("/həˈloʊ/");
+    // then
+    expect(screen.queryByRole("img", { name: "Warning" })).toBeNull();
+    expect(document.querySelector(".warning")).toBeNull();
+    expect(screen.queryByText("Pronunciation unavailable in this source. Synthesized from spelling; it may not be correct.")).toBeNull();
   });
   // Verbatim Go failure copies (internal/core/playback.go).
   const CopyNoSource =

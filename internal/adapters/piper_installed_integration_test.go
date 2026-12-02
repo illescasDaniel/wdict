@@ -96,7 +96,7 @@ func TestGivenInstalledPiperModelsWhenDictionaryIPAIsSpokenThenModelPhonesAreUse
 			if err != nil {
 				t.Fatalf("speak %s (%s): %v", tc.word, ipa, err)
 			}
-			if !bytes.HasPrefix(data, []byte("RIFF")) || wavPeak(data) < 1000 {
+			if !bytes.HasPrefix(data, []byte("RIFF")) || core.WAVPeak(data) < 1000 {
 				t.Fatalf("%s returned invalid or silent WAV (%d bytes)", tc.word, len(data))
 			}
 			var trace struct {

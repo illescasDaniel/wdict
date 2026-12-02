@@ -30,17 +30,26 @@ func (s *PronunciationAudioService) Stop() {
 	}
 }
 
-// begin cancels the previous playback and returns the context of this one.
-// It is independent of the caller's synthesis deadline: audio may outlast it.
-func (s *PronunciationAudioService) begin() context.Context {
+// begin cancels the previous playback and returns the contexts of this one.
+// synthCtx follows the caller's context (its synthesis deadline and
+// cancellation) and is cancelled by a newer play or Stop, so a superseded
+// synthesis is abandoned. playCtx is cancelled only by a newer play or Stop:
+// native audio may outlast the caller's synthesis deadline.
+func (s *PronunciationAudioService) begin(parent context.Context) (synthCtx, playCtx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopActive != nil {
 		s.stopActive()
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	s.stopActive = cancel
-	return ctx
+	playCtx, cancelPlay := context.WithCancel(context.WithoutCancel(parent))
+	synthCtx, cancelSynth := context.WithCancel(parent)
+	stop := context.AfterFunc(playCtx, cancelSynth)
+	s.stopActive = func() {
+		cancelPlay()
+		cancelSynth()
+		stop()
+	}
+	return synthCtx, playCtx
 }
 
 // Play implements the fallback chain. A newer play (or Stop) cancels the native
@@ -48,8 +57,12 @@ func (s *PronunciationAudioService) begin() context.Context {
 // verbatim copy; errors are never returned because the method has no error
 // result at all.
 func (s *PronunciationAudioService) Play(ctx context.Context, request PlayRequest) PlayResult {
-	playCtx := s.begin()
-	result, wav := s.resolve(ctx, request)
+	synthCtx, playCtx := s.begin(ctx)
+	result, wav := s.resolve(synthCtx, request)
+	if playCtx.Err() != nil {
+		// superseded by a newer play or Stop: that call owns the button and the audio
+		return PlayResult{}
+	}
 	if wav == nil {
 		return result
 	}
@@ -70,11 +83,26 @@ func (s *PronunciationAudioService) Play(ctx context.Context, request PlayReques
 // the failure copy) and wav holds the audio, nil on failure.
 func (s *PronunciationAudioService) resolve(ctx context.Context, request PlayRequest) (result PlayResult, wav []byte) {
 	if request.Mode == PlaySpelling {
+		// Spelling-only text: the installed Piper voice phonemises it itself;
+		// any failure falls through to eSpeak.
+		if s.Piper != nil && s.Piper.Available(request.Language) {
+			data, err := s.Piper.SpeakText(ctx, request.Language, request.Headword)
+			if err == nil && len(data) > 0 {
+				return PlayResult{Source: PlayPiper, Voice: s.Piper.SpellingVoice(request.Language)}, data
+			}
+			log.Printf("piper: spelling falls back to eSpeak: %v", err)
+		}
 		if s.Voices == nil || !s.Voices.Available() {
 			return PlayResult{Message: CopyNoSource}, nil
 		}
 		voice := VoiceForAccent(request.Language, "")
 		if data, ok := s.synthesise(ctx, voice, request.Headword); ok {
+			// Punctuation-only text makes eSpeak emit a silent WAV (F4):
+			// show the failure instead of playing nothing.
+			if !wavAudible(data) {
+				log.Printf("espeak: spelling output is silent for %q", request.Headword)
+				return PlayResult{Message: CopyNoSynthesis}, nil
+			}
 			return PlayResult{Source: PlayVoice, Voice: voice}, data
 		}
 		return PlayResult{Message: CopyNoSynthesis}, nil

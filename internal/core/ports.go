@@ -67,7 +67,13 @@ type Voices interface {
 type PiperVoice interface {
 	Available(language Language) bool
 	Voice(language Language) string
+	// SpellingVoice names the voice SpeakText uses for the language, for the
+	// spelling result label; empty when no voice is installed.
+	SpellingVoice(language Language) string
 	Speak(ctx context.Context, language Language, ipa string) (data []byte, err error)
+	// SpeakText speaks a headword or phrase with no transcription: the voice
+	// phonemises the text itself.
+	SpeakText(ctx context.Context, language Language, text string) (data []byte, err error)
 }
 
 // Clock permits deterministic freshness and last-used decisions.

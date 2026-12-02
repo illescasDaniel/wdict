@@ -32,7 +32,7 @@ func TestGivenRealEspeakNGWhenSpokenThenAudibleRIFFWAVBytesComeBack(t *testing.T
 	if !bytes.HasPrefix(data, []byte("RIFF")) || len(data) > 4*1024*1024 {
 		t.Fatalf("output len=%d head=%q", len(data), data[:min(4, len(data))])
 	}
-	if peak := wavPeak(data); peak < 1000 { // silence decodes to peak 0; audible speech is far above
+	if peak := core.WAVPeak(data); peak < 1000 { // silence decodes to peak 0; audible speech is far above
 		t.Fatalf("output is (near-)silent: peak amplitude %d over %d bytes", peak, len(data))
 	}
 }
@@ -53,7 +53,7 @@ func TestGivenRealEspeakNGWhenPhonemesAreSpokenThenAudibleRIFFWAVBytesComeBack(t
 	if !bytes.HasPrefix(data, []byte("RIFF")) || len(data) > 4*1024*1024 {
 		t.Fatalf("output len=%d head=%q", len(data), data[:min(4, len(data))])
 	}
-	if peak := wavPeak(data); peak < 1000 {
+	if peak := core.WAVPeak(data); peak < 1000 {
 		t.Fatalf("mnemonic output is (near-)silent: peak amplitude %d over %d bytes", peak, len(data))
 	}
 }
@@ -93,6 +93,3 @@ func TestGivenRealEspeakNGWhenVerifyingTheMappingTableThenEveryEntryEchoes(t *te
 		}
 	}
 }
-
-// wavPeak lives in piper.go now (production audibility guard, shared with the
-// Piper integration checks).

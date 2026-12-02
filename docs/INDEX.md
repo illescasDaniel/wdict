@@ -5,7 +5,7 @@ run `docs_index.py check` to list docs whose covered code changed after they wer
 
 ## guides
 - DOC-022 [Building and installing wdict](guides/building.md) how-to: Linux and macOS prerequisites and Go installation, macOS app packaging, and AppImage builds
-- DOC-023 [Testing wdict](guides/testing.md) how-to: Shared test task, optional browser smoke test, and local Spanish integration fixtures
+- DOC-023 [Testing wdict](guides/testing.md) how-to: Shared test task, browser tests (Playwright) for footer, compact senses and the pronunciation warning, and local Spanish integration fixtures
 - DOC-024 [Pronunciation and voices](guides/pronunciation.md) how-to: eSpeak NG and Piper setup, playback fallbacks, requirements and third-party voice licenses
 - DOC-025 [Dictionary data and sources](guides/data-and-sources.md) reference: Offline and online dictionary sources, download sizes, licenses, attribution and data storage
 - DOC-026 [Preparing a release](guides/releasing.md) how-to: Version updates, CI, manually dispatched AppImage release and recovery after failure

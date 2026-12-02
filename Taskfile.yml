@@ -24,6 +24,12 @@ tasks:
       - npm test --prefix frontend
       - go test -tags gtk3 ./...
 
+  e2e:
+    desc: Run browser tests (needs Chromium once - npm exec --prefix frontend -- playwright install chromium)
+    cmds:
+      - npm run build --prefix frontend
+      - npm run e2e --prefix frontend
+
   appimage:
     desc: Build the Linux AppImage
     cmds:

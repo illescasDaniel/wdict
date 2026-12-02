@@ -532,7 +532,7 @@
             role="alert">{itemMessage($playback.message.text)}</span
           >{/if}{/each}
     </p>{:else}<p class="hint pronunciation-missing">
-      {t("pronunciationUnavailable")}<button
+      <button
         class="play-button"
         class:playing={$playback.playing ===
           playbackKey(entry, index, "spelling")}
@@ -544,8 +544,19 @@
         ><svg viewBox="0 0 24 24" aria-hidden="true"
           ><path d="M8 5v14l11-7z" /></svg
         ></button
-      ><span class="sr-only" id={`spelling-note-${language}-${index}`}
-        >{t("spellingSynthesized")}</span
+      ><span class="warning"
+        ><!-- svelte-ignore a11y_no_noninteractive_tabindex --><span
+          class="warning-icon"
+          role="img"
+          tabindex="0"
+          aria-label={t("warning")}
+          aria-describedby={`spelling-note-${language}-${index}`}
+          ><svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M12 3 2 21h20z" /><path d="M12 10v5M12 18v.5" /></svg
+          ></span
+        ><span class="warning-tip" id={`spelling-note-${language}-${index}`}
+          >{t("spellingSynthesized")}</span
+        ></span
       >{#if $playback.message?.key === playbackKey(entry, index, "spelling")}<span
           class="playback-message"
           role="alert">{spellingMessage($playback.message.text)}</span
@@ -1159,16 +1170,53 @@
        page and the window gets a second scrollbar. */
     position: relative;
   }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .pronunciation-missing {
     margin: 0 0 0.75rem;
+  }
+  .warning {
+    position: relative;
+    display: inline-block;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+  }
+  .warning-icon {
+    display: inline-flex;
+    border-radius: 4px;
+    cursor: help;
+  }
+  .warning-icon:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .warning-icon svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .warning-tip {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 2;
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 5rem));
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    display: none;
+    pointer-events: none;
+  }
+  .warning:hover .warning-tip,
+  .warning:focus-within .warning-tip,
+  .warning-icon:focus-visible + .warning-tip {
+    display: block;
   }
   header {
     display: flex;

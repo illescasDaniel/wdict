@@ -54,7 +54,7 @@ func TestGivenFrenchPiperWhenIPAIsSpokenThenExpectedPhonesReachModel(t *testing.
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.HasPrefix(wav, []byte("RIFF")) || wavPeak(wav) < 1000 {
+			if !bytes.HasPrefix(wav, []byte("RIFF")) || core.WAVPeak(wav) < 1000 {
 				t.Fatal("invalid or silent audio")
 			}
 			b, err := os.ReadFile(trace)

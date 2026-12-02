@@ -94,6 +94,54 @@ with wave.open(sys.argv[2], "wb") as wav:
     wav.writeframes(np.clip(audio * 32767.0, -32767.0, 32767.0).astype(np.int16).tobytes())
 `
 
+// piperTextSynthesisScript speaks a headword or phrase: the voice's own
+// phonemiser produces the phones. It repeats the guards of
+// piperSynthesisScript (unknown base phones abort, marks outside the model
+// inventory are dropped) but has no vowel-cluster merge: phonemize() already
+// emits clusters such as eɪ as one token.
+const piperTextSynthesisScript = `import json
+import sys
+import unicodedata
+import wave
+
+import numpy as np
+from piper import PiperVoice, SynthesisConfig
+
+voice = PiperVoice.load(sys.argv[1])
+text = json.load(sys.stdin)
+phones = [phone for sentence in voice.phonemize(text) for phone in sentence]
+
+# A lone combining mark (Unicode Mn) outside the model's inventory is dropped
+# (the base phone before it carries the sound); a missing base phone aborts.
+supported = []
+for phone in phones:
+    if phone in voice.config.phoneme_id_map:
+        supported.append(phone)
+    elif not (len(phone) == 1 and unicodedata.category(phone) == "Mn"):
+        raise ValueError("unsupported Piper phoneme(s): " + repr([phone]))
+phones = supported
+if not phones:
+    raise ValueError("no phones to speak")
+
+syn_config = SynthesisConfig()
+ids = voice.phonemes_to_ids(phones)
+if len(sys.argv) > 3:
+    with open(sys.argv[3], "w", encoding="utf-8") as trace:
+        json.dump({"phones": phones, "ids": ids}, trace)
+audio = voice.phoneme_ids_to_audio(ids, syn_config)
+if syn_config.normalize_audio:
+    peak = np.max(np.abs(audio))
+    audio = np.zeros_like(audio) if peak < 1e-8 else audio / peak
+if syn_config.volume != 1.0:
+    audio = audio * syn_config.volume
+audio = np.clip(audio, -1.0, 1.0).astype(np.float32)
+with wave.open(sys.argv[2], "wb") as wav:
+    wav.setframerate(voice.config.sample_rate)
+    wav.setsampwidth(2)
+    wav.setnchannels(1)
+    wav.writeframes(np.clip(audio * 32767.0, -32767.0, 32767.0).astype(np.int16).tobytes())
+`
+
 // disk returns the shared audio cache; nil when no cache directory is set.
 func (p *PiperVoices) disk() *audioDiskCache {
 	if p.CacheDir == "" {
@@ -124,6 +172,49 @@ func (p *PiperVoices) voiceFor(language core.Language) *voicePackEntry {
 		}
 	}
 	return nil
+}
+
+// spellingVoiceFor picks the voice for spelling-only text: the installed
+// catalog voice whose eSpeak voice name equals the language's default eSpeak
+// voice (English: en-us, amy); when none is installed, the first installed
+// voice, as voiceFor.
+func (p *PiperVoices) spellingVoiceFor(language core.Language) *voicePackEntry {
+	want := core.VoiceForAccent(language, "")
+	for n := range voiceCatalog {
+		e := &voiceCatalog[n]
+		if e.kind == core.VoicePackVoice && e.language == language && matchesEspeakDefault(want, e.id) && p.voiceInstalled(e.id) {
+			return e
+		}
+	}
+	return p.voiceFor(language)
+}
+
+// SpellingVoice names the voice SpeakText uses for the language (the label of
+// a spelling result); empty when no voice is installed.
+func (p *PiperVoices) SpellingVoice(language core.Language) string {
+	if e := p.spellingVoiceFor(language); e != nil {
+		return e.short
+	}
+	return ""
+}
+
+// matchesEspeakDefault reports whether the voice id fits the default eSpeak
+// voice: a default with a region ("en-us") needs the same region; one without
+// ("es", "fr") matches on the language subtag only.
+func matchesEspeakDefault(want string, id core.VoicePackID) bool {
+	have := espeakVoiceName(id)
+	if strings.Contains(want, "-") {
+		return have == want
+	}
+	lang, _, _ := strings.Cut(have, "-")
+	return lang == want
+}
+
+// espeakVoiceName derives the eSpeak voice name from a Piper voice id's
+// locale: "en_US-amy-medium" -> "en-us".
+func espeakVoiceName(id core.VoicePackID) string {
+	locale, _, _ := strings.Cut(string(id), "-")
+	return strings.ToLower(strings.ReplaceAll(locale, "_", "-"))
 }
 
 func (p *PiperVoices) voiceInstalled(id core.VoicePackID) bool {
@@ -177,6 +268,49 @@ func (p *PiperVoices) Speak(ctx context.Context, language core.Language, ipa str
 			return data, nil
 		}
 	}
+	phones := make([]string, 0, len(ipa))
+	for _, r := range ipa {
+		phones = append(phones, string(r))
+	}
+	input, err := json.Marshal(phones)
+	if err != nil {
+		return nil, fmt.Errorf("encoding Piper phones: %w", err)
+	}
+	return p.synthesise(ctx, entry, key, piperSynthesisScript, input)
+}
+
+// SpeakText synthesises a headword or phrase that has no transcription: the
+// venv process phonemises the text with the voice's own phonemiser. The text
+// travels as a JSON string on stdin only, never in a command line. The voice
+// is the installed one whose eSpeak voice equals the language's default
+// (English: en-us, amy), else the first installed voice. Failures return
+// errors and the core chain falls back to eSpeak; failed syntheses are never
+// cached.
+func (p *PiperVoices) SpeakText(ctx context.Context, language core.Language, text string) ([]byte, error) {
+	entry := p.spellingVoiceFor(language)
+	if entry == nil {
+		return nil, errors.New("piper: no voice installed for the language")
+	}
+	if strings.TrimSpace(text) == "" {
+		return nil, errors.New("piper: no text to speak")
+	}
+	key := "piper-text:v1:" + string(entry.id) + ":" + text
+	if cache := p.disk(); cache != nil {
+		if data, ok := cache.get(key); ok {
+			return data, nil
+		}
+	}
+	input, err := json.Marshal(text)
+	if err != nil {
+		return nil, fmt.Errorf("encoding Piper text: %w", err)
+	}
+	return p.synthesise(ctx, entry, key, piperTextSynthesisScript, input)
+}
+
+// synthesise is the run-check-cache tail shared by Speak and SpeakText: the
+// venv script writes a WAV; only audible, bounded RIFF output is cached and
+// returned.
+func (p *PiperVoices) synthesise(ctx context.Context, entry *voicePackEntry, key, script string, input []byte) ([]byte, error) {
 	temp, err := os.CreateTemp("", "piper-*.wav")
 	if err != nil {
 		return nil, err
@@ -190,15 +324,7 @@ func (p *PiperVoices) Speak(ctx context.Context, language core.Language, ipa str
 	if run == nil {
 		run = p.runDefault
 	}
-	phones := make([]string, 0, len(ipa))
-	for _, r := range ipa {
-		phones = append(phones, string(r))
-	}
-	input, err := json.Marshal(phones)
-	if err != nil {
-		return nil, fmt.Errorf("encoding Piper phones: %w", err)
-	}
-	args := []string{"-c", piperSynthesisScript, p.voicePath(entry.id), wavPath}
+	args := []string{"-c", script, p.voicePath(entry.id), wavPath}
 	if p.testTracePath != "" {
 		args = append(args, p.testTracePath)
 	}
@@ -222,7 +348,7 @@ func (p *PiperVoices) Speak(ctx context.Context, language core.Language, ipa str
 	if !bytes.HasPrefix(data, []byte("RIFF")) {
 		return nil, errors.New("piper: output is not WAV")
 	}
-	if peak := wavPeak(data); peak < 1000 { // silence decodes to peak 0; audible speech is far above
+	if peak := core.WAVPeak(data); peak < 1000 { // silence decodes to peak 0; audible speech is far above
 		return nil, fmt.Errorf("piper: output is (near-)silent: peak amplitude %d over %d bytes", peak, len(data))
 	}
 	if cache := p.disk(); cache != nil {
@@ -255,22 +381,6 @@ func (p *PiperVoices) runDefault(ctx context.Context, name string, args []string
 		return fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
-}
-
-// wavPeak returns the WAV's peak absolute 16-bit sample amplitude: the
-// audibility guard shared with the eSpeak integration checks.
-func wavPeak(data []byte) int {
-	peak := 0
-	for i := 44; i+1 < len(data); i += 2 {
-		sample := int(int16(uint16(data[i]) | uint16(data[i+1])<<8))
-		if sample < 0 {
-			sample = -sample
-		}
-		if sample > peak {
-			peak = sample
-		}
-	}
-	return peak
 }
 
 // piperEnv returns the environment for the Piper Python subprocess. Inside an

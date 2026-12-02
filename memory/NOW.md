@@ -1,16 +1,18 @@
 # Now
-Updated: 2026-11-23
+Updated: 2026-12-02
 
 ## Doing
-- Nothing in progress. French support (lookup, interface, Piper and eSpeak voice, morphology and spelling alternatives) is committed. Gate passes. Last independent grade was NEEDS WORK; findings G4 to G9 were fixed afterwards and not re-graded. See `sdd/french-support.html`.
+- Release 0.11.0: one commit on branch `sdd-014-piper-spelling` (SDD-014 Piper voice for spelling-only words, Playwright browser tests, eSpeak-NG licence text for the Piper runtime, version 0.11.0). Next: pull request to main, CI, merge, Release workflow for 0.11.0, then `go install` of v0.11.0 on this machine.
 
 ## Done recently
-- Released 0.10.0 (footer language and appearance popup menus); system install updated to 0.10.0.
-- Removed the two project-local SDD skill copies; global installation updated from skill repository commit de1b64c. The removals are uncommitted.
-- Released 0.9.0 (French support, folded in the held 0.8.4 fixes); v0.9.0 tag and GitHub release with the Linux AppImage. The npm audit hold cleared (0 vulnerabilities).
-- README simplified on main; detailed build, testing, voices, sources and release guidance moved to docs. Awaiting user review before any push.
-- macOS support and unsigned app packaging merged to main; Linux and macOS CI passed and uploaded the Apple silicon ZIP.
+- SDD-014 closed as done by the user (2026-12-02). Final grade PARTIAL, no FAIL. Follow-up checks, not blocking: touch tap on the warning icon, a screen-reader pass over the icon text, and a real-device layout check at 320 px.
+- Browser tests migrated to Playwright (`frontend/e2e`, run with `go tool task e2e`, 13 tests). The two old hand-written Chrome scripts are retired; the footer script had been failing since the scroll container changed.
+- eSpeak-NG licence text is written into the Piper runtime folder on install and when the download screen lists packs.
+- Spelling-only words are spoken with Piper from their spelling, with a warning icon (decided with the user; spec and tests in the SDD-014 page).
+- SDD-006 has a scope note pointing to SDD-014; the page stays done.
 
 ## Next
-- 2026-12-01: the user confirmed French support is done and works. Spec statuses are in `sdd/INDEX.md`: macOS app packaging is paused (needs more work), result ranking is done.
-- The user has verified that the native macOS GUI and audible playback work. Cross-distribution AppImage and bundled-licence checks remain open.
+- After the release: `go install -tags gtk3 github.com/illescasDaniel/wdict@v0.11.0` (docs/guides/building.md), and a memory note for the 0.11.0 release.
+- Open: Playwright browser tests run only in the e2e task and a CI step; touch and screen-reader checks stay manual.
+- Spec statuses are in `sdd/INDEX.md`: macOS app packaging is paused (needs more work), result ranking is done.
+- Cross-distribution AppImage checks remain open.
