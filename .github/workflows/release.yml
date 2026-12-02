@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      checks: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -41,9 +42,12 @@ jobs:
             echo "Tag v$VERSION_INPUT already exists; refusing to overwrite it." >&2
             exit 1
           fi
-          successful=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
-          if [[ "$successful" == 0 ]]; then
-            echo "CI must pass for the selected main commit before releasing." >&2
+          ci_green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?app_id=15368&per_page=100" \
+            --jq '[.check_runs[] | select(.name == "linux" or .name == "macos")]
+                  | group_by(.name) | map(max_by(.started_at))
+                  | (length == 2 and all(.status == "completed" and .conclusion == "success"))')
+          if [[ "$ci_green" != true ]]; then
+            echo "CI (linux and macos) must pass for $GITHUB_SHA before releasing." >&2
             exit 1
           fi
           python3 scripts/release_notes.py "$VERSION_INPUT" > "$RUNNER_TEMP/release-notes.md"

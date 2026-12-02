@@ -58,6 +58,7 @@ Converted 2026-11-16 from the agemem project memory (the old files and `.agemem/
 - [Agent verification must stay off screen and silent (no GUI windows, no audio out); the use](notes/verification-off-screen-and-silent.md) 2026-11-14
 
 ## Incidents
+- [Release CI guard read the workflow runs API and found no runs for a green main commit; it now reads check runs for linux and macos](notes/release-ci-guard-check-runs.md) 2026-12-02
 - [Suggestion search was CPU-bound in alternativeDistance and hit its 2 s deadline; a banded](notes/alternatives-distance-cpu-hotspot.md) 2026-11-06
 - [SSML <phoneme> rendered digitally silent WAVs; speech was changed to the plain headword wi](notes/espeak-ssml-silent-plain-text-headword.md) 2026-11-13
 - [Repeated .syn aliases made scanDictionary return each entry several times (dogfood); fixed](notes/offline-duplicate-results-aliases.md) 2026-11-13
