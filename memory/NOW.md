@@ -2,15 +2,15 @@
 Updated: 2026-12-02
 
 ## Doing
-- Release 0.11.0: the Release guard fix is committed on branch release-ci-guard and merged into main (guard reads check runs for linux and macos). Next: wait for CI on the new main commit to pass, dispatch the Release workflow for 0.11.0 on main, then go install -tags gtk3 github.com/illescasDaniel/wdict@v0.11.0.
-- The installed ~/go/bin/wdict reports a pseudo-version (v0.8.4-0.2026...-f0ff44f) because it was built before the release tags were fetched; reinstall from the tag once 0.11.0 exists.
+- Nothing active.
 
 ## Done recently
-- Merged sdd-014-piper-spelling into main (commit f0ff44f): spelling-only words spoken with Piper and a warning icon; punctuation-only words no longer play silence; eSpeak-NG licence text written into the Piper runtime; Playwright browser tests (13); VERSION, CHANGELOG and frontend assets at 0.11.0. PR #1 was closed unmerged at the user's request.
-- Release guard fixed after Opus advice: the runs API lagged; check runs are read instead (memory note release-ci-guard-check-runs).
-- SDD-014 closed as done by the user. Final grade PARTIAL, no FAIL. Follow-ups: touch tap, screen reader, real-device layout at 320 px.
+- Released 0.11.0 from main (tag v0.11.0, commit 23851b3): Piper spelling voice with warning icon, punctuation-only words fixed, eSpeak-NG licence text for the Piper runtime, Playwright browser tests.
+- The Release guard reads the commit's check runs (linux and macos) instead of the workflow runs API, which lagged (memory note release-ci-guard-check-runs).
+- System install: ~/go/bin/wdict is v0.11.0 from go install -tags gtk3 ...@v0.11.0.
+- SDD-014 closed as done by the user. Follow-ups, not blocking: touch tap, screen reader, real-device layout at 320 px.
 
 ## Next
-- Dispatch the Release workflow for 0.11.0 on main once CI is green on the new commit; never retag.
-- Docs-1 still reports 14 warnings (five guides never verified, stale SDD specs); not reviewed.
-- Spec statuses are in sdd/INDEX.md: macOS app packaging is paused.
+- Docs-1 still reports 14 warnings (five guides never verified, stale SDD specs); not reviewed yet.
+- Manual SDD-014 follow-ups above.
+- macOS app packaging stays paused (sdd/INDEX.md).
