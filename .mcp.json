@@ -1,12 +1,5 @@
 {
   "mcpServers": {
-    "webnav": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "webnav-ts-mcp@0.2"
-      ]
-    },
     "codenav-go": {
       "type": "stdio",
       "command": "go",
@@ -16,6 +9,12 @@
       "args": [
         "run",
         "github.com/illescasDaniel/codenav-go-mcp/cmd/codenav-go-mcp@latest"
+      ]
+    },
+    "webnav": {
+      "command": "npx",
+      "args": [
+        "webnav-ts-mcp@0.2"
       ]
     }
   }
