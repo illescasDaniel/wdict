@@ -14,7 +14,6 @@ frontend/.svelte-kit/
 /dist/
 
 # Machine-specific agent launchers
-.codex/config.toml
 .codex/hooks.json
 frontend/test-results/
 frontend/playwright-report/

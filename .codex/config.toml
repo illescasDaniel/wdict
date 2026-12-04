@@ -1,0 +1,21 @@
+[mcp_servers.codenav-go]
+startup_timeout_sec = 60
+command = "go"
+args = [
+  "run",
+  "github.com/illescasDaniel/codenav-go-mcp/cmd/codenav-go-mcp@latest"
+]
+
+  [mcp_servers.codenav-go.env]
+  CODENAV_GO_MCP_BUILD_FLAGS = "-tags=gtk3"
+
+[mcp_servers.webnav]
+command = "npx"
+args = [ "webnav-ts-mcp@0.2" ]
+env = { }
+
+[shell_environment_policy]
+inherit = "core"
+
+  [shell_environment_policy.set]
+  GOFLAGS = "-tags=gtk3"
