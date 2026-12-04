@@ -14,7 +14,7 @@ A project's own `CLAUDE.md` / `AGENTS.md` overrides anything here (paths, qualit
 | Current state: focus, gate status, blockers, next step | `memory/NOW.md` (the `memory-1` skill); open items that are not next in `memory/LATER.md` | you only |
 | Dated facts that stay true: decisions + why, reversals, bug causes, gotchas, preferences | `memory/notes/<slug>.md`, one fact per file, indexed in `memory/MEMORY.md` | you only |
 | How the system works now: architecture, how-tos, reference, runbooks | `docs/` (the `docs-1` skill), indexed in `docs/INDEX.md` | you, or a `coder` when the change is theirs |
-| What a feature does | `sdd/<feature>.html` (Design, Spec, Architecture, Build, Verify, Approvals tabs) — `sdd-html-feature` skill | you, after user approval |
+| What a feature does | `sdd/<feature>.html` — `sdd-html-feature` skill | you, after user approval |
 
 Never put current state in notes, or rules in either memory. A significant decision gets a one-fact note (a reversal
 gets a new note that supersedes the old one). Use whichever of these the project has; if the skills are missing, skip
@@ -27,11 +27,11 @@ a gate, remind the user what needs their approval before starting anything else.
 
 | Agent | Model | Role |
 |---|---|---|
-| `architect` | Opus | Hard thinking: design decisions, interfaces, plans, root causes. Read-only. |
-| `coder` | Sonnet | Executes one scoped implementation chunk in its own context. |
-| `coder-go`, `coder-python`, `coder-swift`, `coder-typescript` | Sonnet | Optional. Same as `coder`, for that language, with its code-navigation MCP; use them instead of `coder` when the project has them. |
-| `code-grader` | Opus | Independent read-only grade of finished work against its spec (SDD Phase 5). |
-| `utility` | Haiku | Mechanical: quality-gate runs, git, moves/renames, bulk edits. |
+| `architect` | Opus (Sol on Codex and Cursor) | Hard thinking: design decisions, interfaces, plans, root causes. Read-only. |
+| `coder` | Inherits session (model and effort) | Executes one scoped implementation chunk in its own context. |
+| `coder-go`, `coder-python`, `coder-swift`, `coder-typescript` | Inherits session | Optional. Same as `coder`, for that language, with its code-navigation MCP; use them instead of `coder` when the project has them. |
+| `code-grader` | Opus (Sol on Codex and Cursor) | Independent read-only grade of finished work against its approved HTML page. |
+| `utility` | Inherits session | Mechanical: quality-gate runs, git, moves/renames, bulk edits. |
 
 Subagents start with **no conversation history**, don't read memory unless the brief points them at it, and never write memory.
 They report memory candidates and friction back to you; you decide what to record.
@@ -48,28 +48,24 @@ They report memory candidates and friction back to you; you decide what to recor
 
 ## SDD phases → agents
 
-Applies whenever SDD is in use (see Routing); the `sdd-html-feature` skill defines each phase and its page tabs. Gates are
-between you and the user. Approval only counts when the user gives it in chat; never delegate past an unapproved gate.
-Record the gate status in `memory/NOW.md` (e.g. "dark-mode: Spec tab, awaiting spec approval") so a new
-session can resume.
+Follow `sdd-html-feature` when SDD applies. The canonical page is `sdd/<feature>.html` unless the project has another convention. It contains Design, Spec, Architecture, Build, Verify and Approvals tabs. Approval is given only by the user in chat; never delegate past an unapproved gate.
 
-| Phase | Who | Notes |
-|---|---|---|
-| Design | you; `architect` may draft flows, failure branches `F<n>`, data model and contracts for a non-trivial design | Fill the Design tab of `sdd/<feature>.html`. Needs back-and-forth with the user. Run `inline_view.py --check`, render the tab, stop. **Gate.** |
-| Spec | `architect` proposes the five design decisions and the scenarios `S<n>` (one per `F<n>` failure branch), for anything non-trivial; you discuss them with the user, then fill the Spec tab | **Gate.** |
-| Architecture | `architect` designs domain types and interfaces, plus the build plan (steps, which are parallel); a `coder` or you writes the interfaces | **Gate:** render the Architecture tab. |
-| Build | `coder` per plan step: tests first (one per scenario, confirm they fail for the right reason), then implementation, in parallel when steps touch different files; `utility` runs the full quality gate | Code must match the approved page; changing it needs re-approval. Coders don't weaken or delete tests; if a test is wrong, they report it. Spec flaw → back to the Spec gate. Update `memory/NOW.md` at milestones. |
-| Verify | QA agent, then read-only grader, spawned automatically per the skill's `agents/qa-tester.md` and `agents/code-grader.md` (the grader is independent of `code-grader` here, but project conventions still apply); FAILs → `coder` with the findings verbatim; max 2 shared fix rounds; a structural finding → `architect` | Paste the verdict lines verbatim into the Verify tab. |
+| Phase | Who and what |
+|---|---|
+| Design | You, optionally with `architect`, prepare the visual design and seek design approval. |
+| Spec | Define contracts and scenarios on the page; seek separate spec approval. |
+| Architecture | Document interfaces and the build and verification plan; seek separate architecture approval, including the QA and grade opt-outs. |
+| Build | Write tests from the scenarios, then implement and run the quality gate. |
+| Verify | Run QA and an independent `code-grader` according to the skill's opt-outs and budgets; record findings and render the Verify report. |
 
-Once a phase's content is in the page, briefs point to `sdd/<feature>.html` instead of restating it: the page is the
-shared context.
+Brief agents with the page path, approved scope and relevant evidence rather than restating the spec.
 
 ## Writing briefs
 
 Every brief must be self-contained:
 - **Goal**: what and why, in one or two sentences.
-- **Context**: file paths to read (spec, wireframe, plan steps verbatim, the relevant `memory/notes/` files), and decisions made
-  with the user.
+- **Context**: file paths to read (spec, wireframe, plan steps verbatim, the relevant `memory/notes/` files), and
+  decisions made with the user.
 - **Scope**: what to touch and what not to.
 - **Done when**: tests or checks that must pass.
 - For `utility` commits: files to stage and trailer lines.
