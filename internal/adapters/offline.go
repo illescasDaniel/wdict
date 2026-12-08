@@ -64,7 +64,13 @@ func (d *OfflineDictionary) Find(ctx context.Context, query string, language cor
 			return nil, false, err
 		}
 	}
-	matches, err := scanIndex(ctx, d.dictionary, d.IFO, query)
+	scan := scanIndex
+	if language == core.German {
+		// German ranks exact, folded, then alias matches ahead of index order;
+		// the other languages keep the canonical index order.
+		scan = scanDictionary
+	}
+	matches, err := scan(ctx, d.dictionary, d.IFO, query)
 	if err != nil {
 		return nil, false, err
 	}
@@ -93,6 +99,14 @@ func (d *OfflineDictionary) Find(ctx context.Context, query string, language cor
 					extracted, pronunciations, _, _ := frenchContent(document, true)
 					meanings = append(meanings, extracted...)
 					rawPronunciations = append(rawPronunciations, pronunciations...)
+				} else if language == core.German {
+					document, parseErr := html.Parse(strings.NewReader(string(data.Data)))
+					if parseErr != nil {
+						return nil, false, parseErr
+					}
+					extracted, pronunciations, _ := germanContent(document, true)
+					meanings = append(meanings, extracted...)
+					rawPronunciations = append(rawPronunciations, pronunciations...)
 				} else if language == core.Spanish {
 					document, parseErr := html.Parse(strings.NewReader(string(data.Data)))
 					if parseErr != nil {
@@ -116,8 +130,11 @@ func (d *OfflineDictionary) Find(ctx context.Context, query string, language cor
 		}
 		if len(meanings) > 0 {
 			source := d.Source
-			if source.ID == dictionaryID || source.ID == "wiktionary-es-20261018" || source.ID == "wiktionary-fr-20261018" {
+			if source.ID == dictionaryID || source.ID == "wiktionary-es-20261018" || source.ID == "wiktionary-fr-20261018" || source.ID == "wiktionary-de-20261018" {
 				host := "https://en.wiktionary.org/wiki/"
+				if language == "de" {
+					host = "https://de.wiktionary.org/wiki/"
+				}
 				if language == "fr" {
 					host = "https://fr.wiktionary.org/wiki/"
 				}

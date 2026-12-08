@@ -93,7 +93,7 @@ func TestGivenUnsupportedMnemonicsWhenSpokenThenNoProcessIsStarted(t *testing.T)
 		{"en-gb", "w3:d$(x)"},   // shell-like input
 		{"en-gb", "w3:d;ls"},    // separator
 		{"en-gb", "w3:d\nw3:d"}, // newline
-		{"en-gb", "w3:d|ls"},    // pipe
+		{"en-gb", "w3:d!ls"},    // exclamation mark
 	} {
 		espeak, runner := newFakeEspeak([]byte("RIFF...."))
 		if _, err := espeak.SpeakPhonemes(context.Background(), tc.voice, tc.mnemonics); err == nil {

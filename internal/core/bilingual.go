@@ -7,7 +7,21 @@ const (
 	English Language = "en"
 	Spanish Language = "es"
 	French  Language = "fr"
+	German  Language = "de"
 )
+
+// SupportedLanguages is the single ordered list all language switches read.
+var SupportedLanguages = []Language{English, Spanish, French, German}
+
+// IsSupportedLanguage reports whether language is one of SupportedLanguages.
+func IsSupportedLanguage(language Language) bool {
+	for _, supported := range SupportedLanguages {
+		if language == supported {
+			return true
+		}
+	}
+	return false
+}
 
 // SearchID identifies one user search, including its per-language retries.
 // The caller assigns a new ID for every new query and ignores older outcomes.

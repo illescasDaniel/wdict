@@ -1,4 +1,6 @@
-export type InterfaceLanguage = 'en' | 'es' | 'fr';
+export type InterfaceLanguage = 'en' | 'es' | 'fr' | 'de';
+
+export const interfaceLanguages: InterfaceLanguage[];
 
 export interface InterfaceLanguageController {
 	subscribe(run: (language: InterfaceLanguage) => void): () => void;

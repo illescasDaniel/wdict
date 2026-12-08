@@ -22,9 +22,11 @@ export const resources = {
       english: "English",
       spanish: "Spanish",
       french: "French",
+      german: "German",
       englishInline: "English",
       spanishInline: "Spanish",
       frenchInline: "French",
+      germanInline: "German",
       staleResult: "Stale saved result",
       offlineResult: "Offline result",
       onlineResult: "Online result",
@@ -122,9 +124,11 @@ export const resources = {
       english: "Inglés",
       spanish: "Español",
       french: "Francés",
+      german: "Alemán",
       englishInline: "Inglés",
       spanishInline: "Español",
       frenchInline: "Francés",
+      germanInline: "alemán",
       staleResult: "Resultado guardado desactualizado",
       offlineResult: "Resultado sin conexión",
       onlineResult: "Resultado en línea",
@@ -222,9 +226,11 @@ export const resources = {
       english: "Anglais",
       spanish: "Espagnol",
       french: "Français",
+      german: "Allemand",
       englishInline: "anglais",
       spanishInline: "espagnol",
       frenchInline: "français",
+      germanInline: "allemand",
       staleResult: "Résultat enregistré périmé",
       offlineResult: "Résultat hors ligne",
       onlineResult: "Résultat en ligne",
@@ -290,6 +296,103 @@ export const resources = {
       voiceBlockedRuntimeFirst: "Téléchargez d’abord le moteur Piper.",
     },
   },
+  de: {
+    translation: {
+      offlineDictionaries: "Offline-Inhalte",
+      backLookup: "← Nachschlagen",
+      heading: "Ein Wort nachschlagen",
+      intro: "Finden Sie Definitionen auf Englisch, Spanisch, Französisch und Deutsch für Wörter und Ausdrücke.",
+      query: "Wort oder Ausdruck",
+      queryPlaceholder: "Wort oder Ausdruck eingeben",
+      lookup: "Nachschlagen",
+      privacy: "Wenn ein Offline-Wörterbuch oder ein gespeicherter Eintrag Ihre Suche nicht beantworten kann, kann sie an das Online-Wörterbuch gesendet werden.",
+      searching: "Suche läuft…",
+      invalidQuery: "Geben Sie ein Wort oder einen Ausdruck mit höchstens 256 Zeichen ein.",
+      sourceUnavailable: "Das Wörterbuch ist nicht verfügbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      silentUnavailable: "Derzeit sind keine Definitionen verfügbar.",
+      notFound: "Kein Eintrag gefunden. Versuchen Sie ein anderes Wort oder einen anderen Ausdruck.",
+      lookupFailed: "Das Wörterbuch ist nicht verfügbar. Bitte versuchen Sie es erneut.",
+      english: "Englisch",
+      spanish: "Spanisch",
+      french: "Französisch",
+      german: "Deutsch",
+      englishInline: "Englisch",
+      spanishInline: "Spanisch",
+      frenchInline: "Französisch",
+      germanInline: "Deutsch",
+      staleResult: "Veraltetes gespeichertes Ergebnis",
+      offlineResult: "Offline-Ergebnis",
+      onlineResult: "Online-Ergebnis",
+      savedResult: "Gespeichertes Ergebnis",
+      source: "Quelle",
+      pronunciation: "Aussprache",
+      readWordAloud: "Wort laut vorlesen",
+      spellingSynthesized:
+        "Aussprache in dieser Quelle nicht verfügbar. Aus der Schreibweise synthetisiert; sie ist möglicherweise nicht korrekt.",
+      warning: "Warnung",
+      spellingNoSource:
+        "eSpeak-NG ist nicht verfügbar. Installieren Sie es oder verwenden Sie die AppImage, um dieses Wort vorzulesen.",
+      spellingNoSynthesis: "Dieses Wort konnte nicht synthetisiert werden. Versuchen Sie es erneut.",
+      playPronunciation: "Aussprache abspielen",
+      recordingSource: "Aufnahme",
+      playbackFailed: "Die Aussprache konnte nicht abgespielt werden. Versuchen Sie es erneut.",
+      playbackNoSource:
+        "Keine Aufnahme, und eSpeak-NG ist nicht installiert. Installieren Sie eSpeak-NG (oder verwenden Sie die AppImage), um diese Umschrift zu hören.",
+      playbackNoSynthesis: "Diese Aussprache konnte nicht synthetisiert werden.",
+      license: "Lizenz",
+      moreInformation: "Weitere Informationen",
+      missingAttribution:
+        "Quellen- oder Lizenzangaben sind für diesen gespeicherten Eintrag nicht verfügbar.",
+      languageUnavailable: "Online-Suche auf {{language}} nicht verfügbar.",
+      retryLanguage: "Erneut auf {{language}} versuchen",
+      searchingLanguage: "Suche auf {{language}}…",
+      noDefinition: "Kein Eintrag gefunden.",
+      checkingAlternatives: "Suche nach möglichen Alternativen…",
+      alternativesUnavailable: "Vorschläge sind derzeit nicht verfügbar.",
+      alternativesTimedOut: "Die Vorschläge haben die Zeitgrenze überschritten.",
+      alternativesNeedDictionary:
+        "Installieren Sie das Offline-Wörterbuch, um Vorschläge zu sehen.",
+      noAlternatives: "Keine Vorschläge gefunden.",
+      possibleBaseForms: "Mögliche Alternativen",
+      didYouMean: "Meinten Sie?",
+      previousResult: "Vorheriges Ergebnis für „{{query}}“",
+      offlineHeading: "Wörter offline nachschlagen",
+      offlineIntro: "Laden Sie Wörterbücher für Offline-Definitionen herunter.",
+      viewDictionaries: "Offline-Wörterbücher anzeigen →",
+      dictionariesIntro:
+        "Laden Sie ein Wörterbuch herunter, um Wörter ohne Verbindung nachzuschlagen.",
+      metadataUnavailable: "Die Wörterbuchinformationen konnten nicht geladen werden.",
+      retryMetadata: "Laden der Wörterbuchinformationen erneut versuchen",
+      installed: "Installiert",
+      installing: "Wird installiert",
+      downloading: "Wird heruntergeladen",
+      notInstalled: "Nicht installiert",
+      dictionaryLanguage: "Sprache: Definitionen auf {{language}}",
+      downloadLabel: "Herunterladen",
+      dictionaryDownload: "Wörterbuch-Download",
+      progress: "{{read}} MB von {{total}} MB",
+      checking: "Wörterbuch wird geprüft und installiert…",
+      tryAgain: "Erneut versuchen",
+      ready: "Bereit zur Offline-Nutzung.",
+      installationFailed:
+        "Das Wörterbuch konnte nicht installiert werden. Prüfen Sie Ihre Verbindung und den verfügbaren Speicherplatz und versuchen Sie es erneut.",
+      voiceInstallationFailed:
+        "Das Stimmpaket konnte nicht installiert werden. Prüfen Sie Ihre Verbindung und den verfügbaren Speicherplatz und versuchen Sie es erneut.",
+      continueLookup: "Sie können während des Herunterladens weiter Wörter nachschlagen.",
+      loadingMetadata: "Wörterbuchinformationen werden geladen…",
+      language: "Sprache",
+      appearance: "Erscheinungsbild",
+      system: "System",
+      light: "Hell",
+      dark: "Dunkel",
+      naturalVoices: "Natürliche Stimmen",
+      piperOptional: "Piper · optional",
+      voiceDownload: "Download natürlicher Stimmen",
+      voiceBlockedPythonMissing:
+        "Für natürliche Stimmen wird Python 3 benötigt. Installieren Sie Python 3 und versuchen Sie es erneut.",
+      voiceBlockedRuntimeFirst: "Laden Sie zuerst die Piper-Laufzeitumgebung herunter.",
+    },
+  },
 };
 
 // Messages that embed a language name inside a sentence. The page passes the
@@ -301,14 +404,17 @@ const inlineLanguageMessages = new Set([
   "searchingLanguage",
   "dictionaryLanguage",
 ]);
-const languageLabelKeys = ["english", "spanish", "french"];
+const languageLabelKeys = ["english", "spanish", "french", "german"];
+// Languages with a dictionary lookup and an interface translation, in the
+// order the page lists them. The preference check and setLanguage read this.
+export const interfaceLanguages = ["en", "es", "fr", "de"];
 
 export function createLanguageController(storage) {
   const i18n = createInstance();
   let language = "en";
   try {
     const saved = storage?.getItem("wdict-language");
-    if (["en", "es", "fr"].includes(saved)) language = saved;
+    if (interfaceLanguages.includes(saved)) language = saved;
   } catch {}
   i18n.init({
     resources,
@@ -335,7 +441,7 @@ export function createLanguageController(storage) {
       return i18n.t(key, options);
     },
     async setLanguage(next) {
-      if (!["en", "es", "fr"].includes(next)) return;
+      if (!interfaceLanguages.includes(next)) return;
       await i18n.changeLanguage(next);
       language = next;
       for (const subscriber of subscribers) subscriber(language);

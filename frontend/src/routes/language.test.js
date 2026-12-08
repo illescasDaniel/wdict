@@ -220,6 +220,7 @@ describe('interface language', () => {
 		deliver({ SearchID: 'search-1', Language: 'en', Result: { Status: 'source_unavailable' } });
 		deliver({ SearchID: 'search-1', Language: 'es', Result: { Status: 'not_found' } });
 		deliver({ SearchID: 'search-1', Language: 'fr', Result: { Status: 'not_found' } });
+		deliver({ SearchID: 'search-1', Language: 'de', Result: { Status: 'not_found' } });
 		await screen.findByText('The dictionary is unavailable. Check your connection and try again.');
 		// when
 		await chooseLanguage('es');
@@ -320,7 +321,7 @@ describe('footer popup menus', () => {
 		// then
 		expect(languageTrigger().getAttribute('aria-expanded')).toBe('true');
 		const options = screen.getAllByRole('menuitemradio').map((o) => o.textContent);
-		expect(options).toEqual(['English', 'Español', 'Français']);
+		expect(options).toEqual(['English', 'Español', 'Français', 'Deutsch']);
 		const current = screen.getByRole('menuitemradio', { name: 'English' });
 		expect(current.getAttribute('aria-checked')).toBe('true');
 		expect(document.activeElement).toBe(current);
@@ -387,11 +388,11 @@ describe('footer popup menus', () => {
 		// when
 		await user.keyboard('{ArrowDown}');
 		await user.keyboard('{End}');
-		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Français' }));
+		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Deutsch' }));
 		await user.keyboard('{ArrowDown}');
 		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'English' }));
 		await user.keyboard('{ArrowUp}');
-		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Français' }));
+		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Deutsch' }));
 		await user.keyboard('{Home}');
 		expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'English' }));
 		await user.keyboard('{Tab}');

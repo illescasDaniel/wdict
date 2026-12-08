@@ -90,7 +90,7 @@ func TestGivenCatalogWhenListedThenRuntimeAndFourVoicesArePinned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 5 {
+	if len(list) != 6 {
 		t.Fatalf("entries=%d", len(list))
 	}
 	runtime, voices := list[0], list[1:]
@@ -103,7 +103,7 @@ func TestGivenCatalogWhenListedThenRuntimeAndFourVoicesArePinned(t *testing.T) {
 	if runtime.Source.LicenseURL == "" || runtime.Source.Attribution == "" {
 		t.Fatalf("runtime source %+v", runtime.Source)
 	}
-	if len(voices) != 4 {
+	if len(voices) != 5 {
 		t.Fatalf("voice entries %d", len(voices))
 	}
 	want := []struct {
@@ -116,6 +116,7 @@ func TestGivenCatalogWhenListedThenRuntimeAndFourVoicesArePinned(t *testing.T) {
 		{"en_US-amy-medium", "en_US · amy (medium)", core.English, 63221984},
 		{"es_ES-sharvard-medium", "es_ES · sharvard (medium)", core.Spanish, 76753841},
 		{"fr_FR-siwis-medium", "fr_FR · siwis (medium)", core.French, 63221984},
+		{"de_DE-thorsten-medium", "de_DE · thorsten (medium)", core.German, 63221984},
 	}
 	for n, v := range voices {
 		if v.ID != core.VoicePackID(want[n].id) || v.Kind != core.VoicePackVoice || v.Name != want[n].name || v.Language != want[n].language || v.SizeBytes != want[n].size {
@@ -517,6 +518,46 @@ func TestGivenFrenchVoiceDownloadFailureWhenRetriedThenExistingVoicesRemain(t *t
 				}
 			}
 		})
+	}
+}
+
+func TestGivenGermanVoiceTamperedWhenInstalledThenRefusedAndNothingIsLeft(t *testing.T) {
+	// Given (S15): the runtime is installed and the server serves altered bytes
+	// for the pinned German voice, whose SHA-256 pins stay the approved ones.
+	dir := t.TempDir()
+	pretendRuntime(t, dir)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("TAMPERED"))
+	}))
+	t.Cleanup(server.Close)
+	var entry voicePackEntry
+	for _, e := range voiceCatalog {
+		if e.id == "de_DE-thorsten-medium" {
+			entry = e
+		}
+	}
+	if entry.id == "" || entry.language != core.German {
+		t.Fatal("German voice missing from catalog")
+	}
+	entry.url = server.URL + "/de_DE-thorsten-medium.onnx"
+	entry.extraURL = server.URL + "/de_DE-thorsten-medium.onnx.json"
+	installer := &VoicePackInstaller{Dir: dir, Client: server.Client(), packOverride: map[core.VoicePackID]voicePackEntry{entry.id: entry}}
+
+	// When the user installs the German voice.
+	err := installer.Install(context.Background(), entry.id, nil)
+
+	// Then the checksum refuses it and no voice file or temporary directory remains.
+	if err == nil || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("err=%v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "voices", string(entry.id), string(entry.id)+".onnx")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("tampered voice installed: %v", statErr)
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, "voices"))
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".voice-") {
+			t.Fatalf("temp dir left behind: %v", e.Name())
+		}
 	}
 }
 

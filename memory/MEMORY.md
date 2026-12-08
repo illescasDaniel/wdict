@@ -80,3 +80,8 @@ Converted 2026-11-16 from the agemem project memory (the old files and `.agemem/
 - [First draft of v1 scope: offline dictionaries, response cache and Spanish were n](notes/v1-scope-offline-and-cache-optional.md) 2026-10-27 → superseded by v1-offline-download-and-cache-required
 - [Plan of 2026-10-27: hold the first release until macOS and Windows binaries were](notes/first-release-deferred-until-all-platforms.md) 2026-10-27 → superseded by v0-1-0-linux-first-release
 - [əʊ was folded to oʊ everywhere because only aɪ aʊ eɪ oʊ ɔɪ were believed trained](notes/piper-schwa-upsilon-fold-to-ou.md) 2026-11-14 → superseded by piper-gb-diphthong-kept-split
+- [German support decisions](notes/german-g13-g14-decided.md) decision 2026-12-08
+- [German provider lowercase lookup](notes/german-wiktionary-lowercase-lookup.md) incident 2026-12-08
+- [German tier order](notes/german-tier-order-stardict.md) decision 2026-12-08
+- [eSpeak mnemonic charset for German (superseded)](notes/espeak-mnemonic-charset-german.md) decision 2026-12-08
+- [eSpeak mnemonic charset reverted](notes/espeak-mnemonic-charset-reverted.md) decision 2026-12-08

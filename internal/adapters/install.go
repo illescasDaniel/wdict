@@ -31,6 +31,7 @@ const dictionaryID = "wiktionary-en-20261018"
 var FrenchDictionarySourceInfo = core.Source{ID: "wiktionary-fr-20261018", Name: "Wiktionnaire Français-Français", URL: "https://fr.wiktionary.org/", Attribution: "Wiktionary contributors, CC BY-SA 4.0; compiled by xxyzz; adapted by wdict", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/", AdditionalURLs: []string{"https://xxyzz.github.io/wiktionary_stardict/"}}
 
 var SpanishDictionarySourceInfo = core.Source{ID: "wiktionary-es-20261018", Name: "Wikcionario Español-Español", URL: "https://es.wiktionary.org/", Attribution: "Wiktionary contributors, CC BY-SA 4.0; compiled by xxyzz; adapted by wdict", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/", AdditionalURLs: []string{"https://xxyzz.github.io/wiktionary_stardict/"}}
+var GermanDictionarySourceInfo = core.Source{ID: "wiktionary-de-20261018", Name: "Wiktionary Deutsch-Deutsch", URL: "https://de.wiktionary.org/", Attribution: "Wiktionary contributors, CC BY-SA 4.0; compiled by xxyzz; adapted by wdict", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/", AdditionalURLs: []string{"https://xxyzz.github.io/wiktionary_stardict/"}}
 var DictionarySourceInfo = core.Source{ID: dictionaryID, Name: "Wiktionary English-English", URL: "https://en.wiktionary.org/", Attribution: "Wiktionary contributors, CC BY-SA 4.0; compiled by xxyzz; adapted by wdict", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/", AdditionalURLs: []string{"https://xxyzz.github.io/wiktionary_stardict/"}}
 
 type Installer struct {
@@ -46,44 +47,68 @@ type packageMetadata struct {
 	Size     int64
 }
 
-func (i *Installer) base() string {
-	if i.Language == core.French {
-		return "fr-fr"
-	}
-	if i.Language == core.Spanish {
-		return "es-es"
-	}
-	return "en-en"
+// languagePackage describes one installable dictionary language: its StarDict
+// names, download pin, display name, validation sample and source metadata.
+type languagePackage struct {
+	base, version, id string
+	name              string
+	metadata          packageMetadata
+	sample            string
+	source            core.Source
 }
-func (i *Installer) version() string {
-	if i.Language == core.French {
-		return "fr-20261018"
-	}
-	if i.Language == core.Spanish {
-		return "es-20261018"
-	}
-	return dictionaryVersion
+
+// languagePackages is the descriptor table for every installable language.
+// English is the fallback for an unset or unknown Installer.Language.
+var languagePackages = map[core.Language]languagePackage{
+	core.English: {
+		base: "en-en", version: dictionaryVersion, id: dictionaryID,
+		name:     "Wiktionary English-English",
+		metadata: packageMetadata{URL: dictionaryURL, SHA: dictionarySHA, Size: dictionarySize},
+		sample:   "hello",
+		source:   DictionarySourceInfo,
+	},
+	core.Spanish: {
+		base: "es-es", version: "es-20261018", id: "wiktionary-es-20261018",
+		name:     "Wiktionary Spanish-Spanish",
+		metadata: packageMetadata{URL: "https://github.com/xxyzz/wiktionary_stardict/releases/download/20261018/es-es.tar.zst", SHA: "0319285758d5d40022c3cc00c0e414b2d60883a1c1ae0bd53378789443c48676", Size: 23446485},
+		sample:   "casa",
+		source:   SpanishDictionarySourceInfo,
+	},
+	core.French: {
+		base: "fr-fr", version: "fr-20261018", id: "wiktionary-fr-20261018",
+		name:     "Wiktionary French-French",
+		metadata: packageMetadata{URL: "https://github.com/xxyzz/wiktionary_stardict/releases/download/20261018/fr-fr.tar.zst", SHA: "f08c1004209f38aea1bb07c1363003159a200200e0343a59fe04463cde3e9513", Size: 86864423},
+		sample:   "bonjour",
+		source:   FrenchDictionarySourceInfo,
+	},
+	core.German: {
+		base: "de-de", version: "de-20261018", id: "wiktionary-de-20261018",
+		name:     "Wiktionary Deutsch-Deutsch",
+		metadata: packageMetadata{URL: "https://github.com/xxyzz/wiktionary_stardict/releases/download/20261018/de-de.tar.zst", SHA: "f7d3bba12976b516435f2842752a2ff6efe4357446cdd19ed57e0db8ad101f48", Size: 44621681},
+		sample:   "Haus",
+		source:   GermanDictionarySourceInfo,
+	},
 }
-func (i *Installer) id() core.DictionaryID {
-	if i.Language == core.French {
-		return "wiktionary-fr-20261018"
+
+// language returns the installer's language, or English when it is unset or
+// has no descriptor.
+func (i *Installer) language() core.Language {
+	if _, ok := languagePackages[i.Language]; ok {
+		return i.Language
 	}
-	if i.Language == core.Spanish {
-		return "wiktionary-es-20261018"
-	}
-	return dictionaryID
+	return core.English
 }
+
+func (i *Installer) pkg() languagePackage { return languagePackages[i.language()] }
+
+func (i *Installer) base() string          { return i.pkg().base }
+func (i *Installer) version() string       { return i.pkg().version }
+func (i *Installer) id() core.DictionaryID { return core.DictionaryID(i.pkg().id) }
 func (i *Installer) metadata() packageMetadata {
 	if i.packageOverride != nil {
 		return *i.packageOverride
 	}
-	if i.Language == core.French {
-		return packageMetadata{URL: "https://github.com/xxyzz/wiktionary_stardict/releases/download/20261018/fr-fr.tar.zst", SHA: "f08c1004209f38aea1bb07c1363003159a200200e0343a59fe04463cde3e9513", Size: 86864423}
-	}
-	if i.Language == core.Spanish {
-		return packageMetadata{URL: "https://github.com/xxyzz/wiktionary_stardict/releases/download/20261018/es-es.tar.zst", SHA: "0319285758d5d40022c3cc00c0e414b2d60883a1c1ae0bd53378789443c48676", Size: 23446485}
-	}
-	return packageMetadata{URL: dictionaryURL, SHA: dictionarySHA, Size: dictionarySize}
+	return i.pkg().metadata
 }
 
 func (i *Installer) CurrentIFO() string { return filepath.Join(i.Dir, i.version(), i.base()+".ifo") }
@@ -126,13 +151,8 @@ func (i *Installer) Recover() error {
 }
 func (i *Installer) List(_ context.Context) ([]core.Dictionary, error) {
 	err := i.validateInstalled()
-	if i.Language == core.French {
-		return []core.Dictionary{{ID: i.id(), Name: "Wiktionary French-French", Language: "fr", Source: FrenchDictionarySourceInfo, Version: dictionaryVersion, License: "CC BY-SA 4.0", DownloadBytes: i.metadata().Size, Installed: err == nil}}, nil
-	}
-	if i.Language == core.Spanish {
-		return []core.Dictionary{{ID: i.id(), Name: "Wiktionary Spanish-Spanish", Language: "es", Source: SpanishDictionarySourceInfo, Version: dictionaryVersion, License: "CC BY-SA 4.0", DownloadBytes: i.metadata().Size, Installed: err == nil}}, nil
-	}
-	return []core.Dictionary{{ID: dictionaryID, Name: "Wiktionary English-English", Language: "en", Source: DictionarySourceInfo, Version: dictionaryVersion, License: "CC BY-SA 4.0", DownloadBytes: dictionarySize, Installed: err == nil}}, nil
+	p := i.pkg()
+	return []core.Dictionary{{ID: i.id(), Name: p.name, Language: i.language(), Source: p.source, Version: dictionaryVersion, License: "CC BY-SA 4.0", DownloadBytes: i.metadata().Size, Installed: err == nil}}, nil
 }
 
 func validateInstalled(dir string) error { return (&Installer{Dir: dir}).validateInstalled() }
@@ -244,14 +264,7 @@ func (i *Installer) Download(ctx context.Context, id core.DictionaryID, progress
 	if err != nil {
 		return fmt.Errorf("invalid dictionary: %w", err)
 	}
-	sample := "hello"
-	if i.Language == core.French {
-		sample = "bonjour"
-	}
-	if i.Language == core.Spanish {
-		sample = "casa"
-	}
-	entries, err := d.Search(sample)
+	entries, err := d.Search(i.pkg().sample)
 	if err != nil || len(entries) == 0 || strings.TrimSpace(entries[0].Data().String()) == "" {
 		_ = d.Close()
 		return errors.New("dictionary contents could not be validated")

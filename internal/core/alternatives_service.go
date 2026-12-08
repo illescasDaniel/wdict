@@ -28,7 +28,7 @@ func (s *AlternativesService) FindAlternatives(parent context.Context, req Alter
 		return result, err
 	}
 	query := strings.TrimSpace(req.Query)
-	if query == "" || !utf8.ValidString(req.Query) || strings.IndexFunc(query, unicode.IsControl) >= 0 || utf8.RuneCountInString(query) > 64 || (req.Language != English && req.Language != Spanish && req.Language != French) || s.Index == nil {
+	if query == "" || !utf8.ValidString(req.Query) || strings.IndexFunc(query, unicode.IsControl) >= 0 || utf8.RuneCountInString(query) > 64 || !IsSupportedLanguage(req.Language) || s.Index == nil {
 		return result, nil
 	}
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
@@ -132,6 +132,9 @@ func (s *AlternativesService) FindAlternatives(parent context.Context, req Alter
 			}
 		}
 	}
+	if req.Language == German && len(result.BaseForms) > germanMaxBaseForms {
+		result.BaseForms = result.BaseForms[:germanMaxBaseForms]
+	}
 	for _, r := range best {
 		result.Spelling = append(result.Spelling, r.word)
 	}
@@ -146,6 +149,13 @@ func containsAlternative(words []string, word string) bool {
 	}
 	return false
 }
+
+// germanMinStemRunes is the shortest German stem a suffix rule may leave.
+const germanMinStemRunes = 3
+
+// germanMaxBaseForms caps the German base forms shown after a miss.
+const germanMaxBaseForms = 5
+
 func alternativeBases(query string, language Language) []string {
 	var suffixes []string
 	switch language {
@@ -155,6 +165,8 @@ func alternativeBases(query string, language Language) []string {
 		suffixes = []string{"s", "es"}
 	case French:
 		suffixes = []string{"s", "x"}
+	case German:
+		suffixes = []string{"e", "en", "n", "er", "s", "es", "st", "t"}
 	default:
 		return nil
 	}
@@ -166,6 +178,9 @@ func alternativeBases(query string, language Language) []string {
 	for _, suffix := range suffixes {
 		if strings.HasSuffix(query, suffix) && len(query) > len(suffix) {
 			stem := strings.TrimSuffix(query, suffix)
+			if language == German && utf8.RuneCountInString(stem) < germanMinStemRunes {
+				continue
+			}
 			if !containsAlternative(out, stem) {
 				out = append(out, stem)
 			}

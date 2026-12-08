@@ -44,7 +44,7 @@ export const Call = {
       const id = String(++searches);
       const Query = args[0];
       queueMicrotask(() => {
-        for (const Language of ["en", "es", "fr"]) {
+        for (const Language of ["en", "es", "fr", "de"]) {
           emit("lookup:result", {
             SearchID: id,
             Query,

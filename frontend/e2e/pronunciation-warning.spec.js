@@ -60,7 +60,7 @@ test('given_spelling_only_word_when_icon_focused_then_tooltip_shows_and_is_descr
   await expect(tip).toBeHidden();
 });
 
-for (const language of ['en', 'es', 'fr']) {
+for (const language of ['en', 'es', 'fr', 'de']) {
   test(`given_spelling_only_word_when_viewed_at_320px_in_${language}_then_tooltip_stays_inside_and_no_horizontal_scroll`, async ({ page }) => {
     // given
     await page.setViewportSize({ width: 320, height: 640 });

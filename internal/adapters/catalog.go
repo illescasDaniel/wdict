@@ -7,28 +7,29 @@ import (
 )
 
 // Catalog routes fixed IDs to independent installers.
-type Catalog struct{ English, Spanish, French *Installer }
+type Catalog struct{ English, Spanish, French, German *Installer }
+
+// installers lists the installers in the fixed catalog order; nil entries are skipped.
+func (c *Catalog) installers() []*Installer {
+	return []*Installer{c.English, c.Spanish, c.French, c.German}
+}
 
 func (c *Catalog) List(ctx context.Context) ([]core.Dictionary, error) {
-	a, e := c.English.List(ctx)
-	if e != nil {
-		return nil, e
-	}
-	b, e := c.Spanish.List(ctx)
-	if e != nil {
-		return nil, e
-	}
-	if c.French != nil {
-		fr, err := c.French.List(ctx)
+	var out []core.Dictionary
+	for _, i := range c.installers() {
+		if i == nil {
+			continue
+		}
+		list, err := i.List(ctx)
 		if err != nil {
 			return nil, err
 		}
-		b = append(b, fr...)
+		out = append(out, list...)
 	}
-	return append(a, b...), nil
+	return out, nil
 }
 func (c *Catalog) Find(ctx context.Context, id core.DictionaryID) (core.Dictionary, bool, error) {
-	for _, i := range []*Installer{c.English, c.Spanish, c.French} {
+	for _, i := range c.installers() {
 		if i == nil {
 			continue
 		}
@@ -40,7 +41,7 @@ func (c *Catalog) Find(ctx context.Context, id core.DictionaryID) (core.Dictiona
 	return core.Dictionary{}, false, nil
 }
 func (c *Catalog) Install(ctx context.Context, id core.DictionaryID, progress func(core.DownloadProgress)) error {
-	for _, i := range []*Installer{c.English, c.Spanish, c.French} {
+	for _, i := range c.installers() {
 		if i == nil {
 			continue
 		}

@@ -87,4 +87,11 @@ var voiceCatalog = []voicePackEntry{
 		extraURL: "https://huggingface.co/rhasspy/piper-voices/resolve/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json", extraSHA: "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43", extraSize: 6369,
 		source: core.Source{ID: "fr_FR-siwis-medium", Name: "Piper voice fr_FR-siwis-medium", URL: "https://huggingface.co/rhasspy/piper-voices/blob/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/fr/fr_FR/siwis/medium/MODEL_CARD", Attribution: "Piper voices, SIWIS and Hi-Fi TTS datasets (CC BY 4.0)", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", AdditionalURLs: []string{"https://datashare.ed.ac.uk/handle/10283/2353", "https://www.openslr.org/109/"}},
 	},
+	{
+		id: "de_DE-thorsten-medium", kind: core.VoicePackVoice, name: "de_DE · thorsten (medium)", short: "thorsten",
+		language: core.German, size: 63221984, sha: "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
+		url:      "https://huggingface.co/rhasspy/piper-voices/resolve/0e65c26a78e9a841beb05f417d0240aca74d38cb/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx",
+		extraURL: "https://huggingface.co/rhasspy/piper-voices/resolve/0e65c26a78e9a841beb05f417d0240aca74d38cb/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json", extraSHA: "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9", extraSize: 6455,
+		source: core.Source{ID: "de_DE-thorsten-medium", Name: "Piper voice de_DE-thorsten-medium", URL: "https://huggingface.co/rhasspy/piper-voices/blob/0e65c26a78e9a841beb05f417d0240aca74d38cb/de/de_DE/thorsten/medium/MODEL_CARD", Attribution: "Thorsten Müller, Thorsten-Voice dataset (CC0); Piper voice packaging by rhasspy", LicenseURL: "https://creativecommons.org/publicdomain/zero/1.0/"},
+	},
 }

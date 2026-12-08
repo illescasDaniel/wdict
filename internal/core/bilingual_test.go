@@ -26,7 +26,7 @@ func (f languageSource) Find(c context.Context, q string, l Language) ([]Entry, 
 func TestGivenIndependentLanguagesWhenOneIsSlowThenOtherArrivesFirst(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan Language, 3)
-	outcomes := make(chan LanguageOutcome, 3)
+	outcomes := make(chan LanguageOutcome, 4)
 	source := languageSource(func(ctx context.Context, q string, l Language) ([]Entry, bool, error) {
 		started <- l
 		if l == Spanish {
@@ -38,7 +38,12 @@ func TestGivenIndependentLanguagesWhenOneIsSlowThenOtherArrivesFirst(t *testing.
 		}
 		return []Entry{{Headword: q, Language: l, Meanings: []Meaning{{Definitions: []string{"definition"}}}}}, true, nil
 	})
-	svc := BilingualService{Sources: bilingualResolver{English: {Online: source, Provider: "en"}, Spanish: {Online: source, Provider: "es"}, French: {Online: source, Provider: "fr"}}, Clock: fakeClock{now: time.Now()}}
+	// German answers at once without signalling started: it is a fourth,
+	// independent language that must not delay the others.
+	germanFast := languageSource(func(_ context.Context, q string, l Language) ([]Entry, bool, error) {
+		return []Entry{{Headword: q, Language: l, Meanings: []Meaning{{Definitions: []string{"definition"}}}}}, true, nil
+	})
+	svc := BilingualService{Sources: bilingualResolver{English: {Online: source, Provider: "en"}, Spanish: {Online: source, Provider: "es"}, French: {Online: source, Provider: "fr"}, German: {Online: germanFast, Provider: "de"}}, Clock: fakeClock{now: time.Now()}}
 	done := make(chan error, 1)
 	go func() {
 		done <- svc.Lookup(context.Background(), BilingualRequest{ID: "1", Query: "casa"}, func(o LanguageOutcome) { outcomes <- o })
@@ -47,7 +52,9 @@ func TestGivenIndependentLanguagesWhenOneIsSlowThenOtherArrivesFirst(t *testing.
 	<-started
 	<-started
 	seen := map[Language]bool{}
-	for len(seen) < 2 {
+	// English, French and German all answer before release, so Spanish is the
+	// only outcome left once release closes.
+	for len(seen) < 3 {
 		select {
 		case o := <-outcomes:
 			if o.Language == Spanish || o.Result.Status != Found {
@@ -59,9 +66,24 @@ func TestGivenIndependentLanguagesWhenOneIsSlowThenOtherArrivesFirst(t *testing.
 		}
 	}
 	close(release)
+	// Spanish must be the last outcome: skip any other outcome until it arrives.
+	spanishArrived := false
+	for !spanishArrived {
+		select {
+		case o := <-outcomes:
+			if o.Language == Spanish {
+				if o.Result.Status != Found {
+					t.Fatalf("Spanish result: %+v", o)
+				}
+				spanishArrived = true
+			}
+		case <-time.After(time.Second):
+			t.Fatal("Spanish result did not arrive after release")
+		}
+	}
 	<-done
-	if o := <-outcomes; o.Language != Spanish {
-		t.Fatalf("unexpected: %+v", o)
+	if len(outcomes) != 0 {
+		t.Fatalf("outcomes after Spanish: %d", len(outcomes))
 	}
 }
 func TestGivenInvalidQueryWhenSearchingThenNoSourceIsCalled(t *testing.T) {
@@ -76,7 +98,7 @@ func TestGivenInvalidQueryWhenSearchingThenNoSourceIsCalled(t *testing.T) {
 	svc := BilingualService{Sources: bilingualResolver{English: {Online: source}, Spanish: {Online: source}}, Clock: fakeClock{now: time.Now()}}
 	var got []LanguageOutcome
 	err := svc.Lookup(context.Background(), BilingualRequest{ID: "x", Query: " "}, func(o LanguageOutcome) { mu.Lock(); got = append(got, o); mu.Unlock() })
-	if err != nil || calls != 0 || len(got) != 3 || got[0].Result.Status != InvalidQuery || got[1].Result.Status != InvalidQuery || got[2].Result.Status != InvalidQuery {
+	if err != nil || calls != 0 || len(got) != 4 || got[0].Result.Status != InvalidQuery || got[1].Result.Status != InvalidQuery || got[2].Result.Status != InvalidQuery || got[3].Result.Status != InvalidQuery {
 		t.Fatalf("err=%v calls=%d outcomes=%+v", err, calls, got)
 	}
 }
@@ -187,11 +209,11 @@ func TestGivenUnsupportedLanguageWhenRetryingThenNoSourceOrOutcome(t *testing.T)
 		called = true
 		return nil, false, nil
 	})
-	service := BilingualService{Sources: bilingualResolver{Language("de"): {Online: source}}}
+	service := BilingualService{Sources: bilingualResolver{Language("it"): {Online: source}}}
 	delivered := false
 
 	// When retrying the unsupported language.
-	err := service.RetryLanguage(context.Background(), BilingualRequest{Query: "word"}, Language("de"), func(LanguageOutcome) {
+	err := service.RetryLanguage(context.Background(), BilingualRequest{Query: "word"}, Language("it"), func(LanguageOutcome) {
 		delivered = true
 	})
 
@@ -214,7 +236,7 @@ func TestGivenSurroundingWhitespaceWhenSearchingThenSourcesReceiveTrimmedQuery(t
 		mu.Unlock()
 		return []Entry{{Headword: q, Language: l, Meanings: []Meaning{{Definitions: []string{"definition"}}}}}, true, nil
 	})
-	svc := BilingualService{Sources: bilingualResolver{English: {Online: source, Provider: "en"}, Spanish: {Online: source, Provider: "es"}, French: {Online: source, Provider: "fr"}}, Clock: fakeClock{now: time.Now()}}
+	svc := BilingualService{Sources: bilingualResolver{English: {Online: source, Provider: "en"}, Spanish: {Online: source, Provider: "es"}, French: {Online: source, Provider: "fr"}, German: {Online: source, Provider: "de"}}, Clock: fakeClock{now: time.Now()}}
 	var outcomes []LanguageOutcome
 	// when
 	err := svc.Lookup(context.Background(), BilingualRequest{ID: "1", Query: "\thello \n"}, func(o LanguageOutcome) {
@@ -223,7 +245,7 @@ func TestGivenSurroundingWhitespaceWhenSearchingThenSourcesReceiveTrimmedQuery(t
 		mu.Unlock()
 	})
 	// then
-	if err != nil || len(outcomes) != 3 || len(queries) != 3 {
+	if err != nil || len(outcomes) != 4 || len(queries) != 4 {
 		t.Fatalf("err=%v outcomes=%+v queries=%q", err, outcomes, queries)
 	}
 	for _, q := range queries {

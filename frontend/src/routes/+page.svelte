@@ -1,14 +1,17 @@
 <script>
   import { onMount, tick } from "svelte";
-  import { createLanguageController } from "../language.js";
+  import {
+    createLanguageController,
+    interfaceLanguages,
+  } from "../language.js";
   let languageController = createLanguageController();
   let interfaceLanguage = "en";
   $: t = (key, options) => {
     interfaceLanguage;
     return languageController.translate(key, options);
   };
-  $: languageOrder = [interfaceLanguage, ...["en", "es", "fr"].filter((language) => language !== interfaceLanguage)];
-  const languageKey = (language) => ({ en: "english", es: "spanish", fr: "french" })[language] ?? "english";
+  $: languageOrder = [interfaceLanguage, ...interfaceLanguages.filter((language) => language !== interfaceLanguage)];
+  const languageKey = (language) => ({ en: "english", es: "spanish", fr: "french", de: "german" })[language] ?? "english";
   function previousGroups(entries, order) {
     const rank = (language) => {
       const index = order.indexOf(language);
@@ -46,6 +49,7 @@
     { value: "en", name: "English" },
     { value: "es", name: "Español" },
     { value: "fr", name: "Français" },
+    { value: "de", name: "Deutsch" },
   ];
   const appearanceModes = ["system", "light", "dark"];
   let openMenu = null;
@@ -272,7 +276,7 @@
   });
   function acceptOutcome(outcome) {
     if (outcome.SearchID !== activeSearch) return;
-    if (!["en", "es", "fr"].includes(outcome.Language)) return;
+    if (!interfaceLanguages.includes(outcome.Language)) return;
     const attempt = outcome.Attempt ?? attempts[outcome.Language] ?? 1;
     if (attempt !== (attempts[outcome.Language] ?? 1)) return;
     results = { ...results, [outcome.Language]: outcome.Result };
@@ -288,7 +292,7 @@
     } else {
       alternatives = { ...alternatives, [outcome.Language]: null };
     }
-    busy = !results.en || !results.es || !results.fr;
+    busy = interfaceLanguages.some((language) => !results[language]);
     const values = Object.values(results);
     const found = values.some((v) => v?.Status === "found");
     if (found) {
@@ -309,7 +313,7 @@
     if (
       outcome.SearchID !== activeSearch ||
       outcome.Query !== searchQuery ||
-      !["en", "es", "fr"].includes(outcome.Language)
+      !interfaceLanguages.includes(outcome.Language)
     )
       return;
     const attempt = outcome.Attempt ?? 1;
@@ -333,7 +337,7 @@
     results = {};
     playback.reset();
     alternatives = {};
-    attempts = { en: 1, es: 1, fr: 1 };
+    attempts = { en: 1, es: 1, fr: 1, de: 1 };
     pendingAlternatives = {};
     searchQuery = submitted;
     busy = true;
@@ -681,6 +685,13 @@
             <p role="status">{t("checkingAlternatives")}</p>
           {:else if alternatives[language]?.Status === "timed_out"}
             <p role="status">{t("alternativesTimedOut")}</p>
+            {#if language === "de"}
+              <button onclick={() => retryLanguage(language)}
+                >{t("retryLanguage", {
+                  language: t(languageKey(language)),
+                })}</button
+              >
+            {/if}
           {:else if alternatives[language]?.Status === "unavailable"}
             <p role="status">
               {t("alternativesUnavailable")}
@@ -688,6 +699,13 @@
                 {t("alternativesNeedDictionary")}
               {/if}
             </p>
+            {#if language === "de"}
+              <button onclick={() => retryLanguage(language)}
+                >{t("retryLanguage", {
+                  language: t(languageKey(language)),
+                })}</button
+              >
+            {/if}
           {:else if alternatives[language]?.Status === "ready"}
             {#if alternatives[language].BaseForms?.length}
               <div class="alternative-group">
@@ -739,12 +757,12 @@
     {#if !Object.values(results).some((v) => v?.Status === "found") && entries.length}
       {#each previousGroups(entries, languageOrder) as group}<article>
           <h2>
-            {["en", "es", "fr"].includes(group.language) ? t(languageKey(group.language)) + " · " : ""}{group.headword}
+            {interfaceLanguages.includes(group.language) ? t(languageKey(group.language)) + " · " : ""}{group.headword}
           </h2>
           {#each clusterByPronunciation(group) as cluster}
             {@const first = cluster.records[0]}
             {@const firstIndex = cluster.indexes[0]}
-            {@const firstLanguage = ["en", "es", "fr"].includes(first.Language) ? first.Language : "en"}
+            {@const firstLanguage = interfaceLanguages.includes(first.Language) ? first.Language : "en"}
             <div class="record">
               {@render pronunciation(first, firstIndex, firstLanguage)}
               <p class="hint">

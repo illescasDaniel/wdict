@@ -330,7 +330,7 @@ func TestIPAToMnemonicsRejectsUnmappableSymbols(t *testing.T) {
 			}
 		})
 	}
-	if _, ok := IPAToMnemonics(Language("de"), "aɪ"); ok {
+	if _, ok := IPAToMnemonics(Language("it"), "aɪ"); ok {
 		t.Fatal("language without a table converted")
 	}
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.0] - 2026-12-08
+
+- Add German: definitions from German Wiktionary (online, and an optional offline German dictionary), a German interface, and German pronunciation with an optional Piper voice and an eSpeak-NG fallback.
+- After a German search finds nothing, suggest possible base forms (such as `Haus` for `Häuser`) from the installed German dictionary.
+- Known limits: the German interface copy has not yet been reviewed by a native speaker, and the offline lookup speed for English, Spanish and French was not conclusively measured against 0.11.0.
+
 ## [0.11.0] - 2026-12-02
 
 - Speak words and phrases that have no transcription with the natural Piper voice, from their spelling. The play button shows a warning icon whose text says the pronunciation is unavailable in this source and is synthesised from spelling, and may not be correct. eSpeak-NG is the fallback when Piper is not installed or fails.

@@ -84,6 +84,7 @@ var languageVoices = map[Language]string{
 	English: "en-us",
 	Spanish: "es",
 	French:  "fr-fr",
+	German:  "de",
 }
 
 // VoiceForAccent maps an accent label to an eSpeak voice (C5): the same
@@ -157,6 +158,9 @@ func StripPronunciationDelimiters(text string) string {
 func NormalizePiperIPA(language Language, ipa string) (string, bool) {
 	if language == French {
 		return normalizeFrenchPiperIPA(ipa)
+	}
+	if language == German {
+		return normalizeGermanPiperIPA(ipa)
 	}
 	if language != English && language != Spanish {
 		return "", false
@@ -316,6 +320,64 @@ func NormalizePiperIPA(language Language, ipa string) (string, bool) {
 	return out.String(), true
 }
 
+// normalizeGermanPiperIPA prepares a German transcription for the pinned
+// Thorsten voice. Non-syllabic marks (ɔɪ̯) and tie bars are dropped; the uvular
+// R (ʁ) folds to r, the form eSpeak writes for German R and the voice was
+// trained on; ç decomposes to c plus the cedilla the voice's inventory carries;
+// stress moves to the vowel and defaults to the first vowel of an unstressed
+// word. Phones outside the voice's training inventory are rejected (S16).
+func normalizeGermanPiperIPA(ipa string) (string, bool) {
+	text := norm.NFD.String(StripPronunciationDelimiters(ipa))
+	var b strings.Builder
+	pending := rune(0)
+	for _, r := range text {
+		if strings.ContainsRune(".͜͡‿-\u032f", r) {
+			continue
+		}
+		if r == 'ˈ' || r == 'ˌ' {
+			if pending != 0 {
+				return "", false
+			}
+			pending = r
+			continue
+		}
+		if unicode.IsSpace(r) {
+			if pending != 0 {
+				return "", false
+			}
+			b.WriteRune(' ')
+			continue
+		}
+		if r == 'ʁ' {
+			r = 'r'
+		}
+		if !piperSpeakable(German, r) {
+			return "", false
+		}
+		if pending != 0 && isIPAVowel(r) {
+			b.WriteRune(pending)
+			pending = 0
+		}
+		b.WriteRune(r)
+	}
+	if pending != 0 {
+		return "", false
+	}
+	runes := []rune(strings.Join(strings.Fields(b.String()), " "))
+	if len(runes) == 0 {
+		return "", false
+	}
+	if !strings.ContainsAny(string(runes), "ˈˌ ") {
+		for i := 0; i < len(runes); i++ {
+			if isIPAVowel(runes[i]) {
+				runes = append(runes[:i], append([]rune{'ˈ'}, runes[i:]...)...)
+				break
+			}
+		}
+	}
+	return string(runes), true
+}
+
 // normalizeFrenchPiperIPA preserves nasality and explicit stress. For an
 // isolated word lacking stress, use its final vowel; phrase stress is not guessed.
 func normalizeFrenchPiperIPA(ipa string) (string, bool) {
@@ -400,6 +462,11 @@ var piperExtras = map[Language]map[rune]bool{
 	English: {'ɐ': true, 'ʰ': true, 'ʍ': true, 'x': true, 'ʔ': true, 'ᵻ': true},
 	Spanish: {},
 	French:  {'ʁ': true, 'ɥ': true, 'ɲ': true},
+	// German phones the voice was trained on (phoneme_counts > 0 in the
+	// pinned config) that the eSpeak German table does not spell. Plain c is
+	// the voice's phone for ç after NFD decomposition (phoneme_counts 8648 in
+	// the pinned config); the eSpeak table spells ç only as one precomposed rune.
+	German: {'ɒ': true, 'ɹ': true, 'ʌ': true, 'ʲ': true, 'ð': true, 'θ': true, 'c': true},
 }
 
 // piperTableRunes expands the per-language IPA→mnemonic table keys into the
@@ -498,6 +565,18 @@ var ipaMnemonics = map[Language]map[string]string{
 		// phone (matches NormalizePiperIPA, whose Piper feed folds the same)
 		"ʈ": "t", "ɖ": "d", "ʂ": "s", "ʐ": "z", "ɳ": "n", "ɭ": "l", "ɽ": "R2",
 	},
+	German: {
+		// vowels: long forms first in effect (matched longest-first)
+		"aː": "A:", "øː": "Y:", "yː": "y:", "ɑː": "A:", "ɛː": "E:",
+		"aɪ": "aI", "aʊ": "aU", "ɔɪ": "OY", "ɔʏ": "OY", "ɔø": "OY",
+		"a": "a", "ɑ": "A", "e": "e", "ɛ": "E", "ɪ": "I", "i": "i", "o": "o", "ɔ": "O", "ʊ": "U", "u": "u",
+		"y": "y", "ʏ": "y", "œ": "W", "ə": "@", "ɐ": "@", "ɜ": "3",
+		// consonants
+		"tʃ": "tS", "dʒ": "dZ", "pf": "pF", "ts": "ts",
+		"ç": "C", "ŋ": "N", "ʃ": "S", "ʒ": "Z", "x": "x", "ʁ": "R", "r": "r", "ɾ": "r",
+		"ɡ": "g", "g": "g", "p": "p", "b": "b", "t": "t", "d": "d", "k": "k", "f": "f", "v": "v",
+		"s": "s", "z": "z", "m": "m", "n": "n", "l": "l", "h": "h", "j": "j", "ɫ": "l",
+	},
 	Spanish: {
 		// palatals and lenited fricatives (engine mnemonics)
 		"ʝ": "J", "j": "J^", "y": "J^", "ʎ": "l^", "ɲ": "n^",
@@ -543,6 +622,12 @@ var ipaVowelMnemonics = map[Language]map[string]bool{
 	},
 	Spanish: {
 		"a": true, "e": true, "i": true, "o": true, "u": true,
+	},
+	German: {
+		"a": true, "A": true, "A:": true, "e": true, "e:": true, "E": true, "E:": true,
+		"i": true, "i:": true, "I": true, "o": true, "o:": true, "O": true, "u": true, "u:": true,
+		"U": true, "y": true, "y:": true, "Y:": true, "W": true, "@": true, "3": true,
+		"OY": true, "aI": true, "aU": true,
 	},
 }
 

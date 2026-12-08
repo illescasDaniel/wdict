@@ -115,10 +115,13 @@ func (a *App) Lookup(query string) (string, error) {
 	a.searchNumber++
 	a.searchQuery = query
 	id := core.SearchID(fmt.Sprint(a.searchNumber))
-	a.attempts = map[core.Language]core.AttemptID{core.English: 1, core.Spanish: 1, core.French: 1}
+	a.attempts = make(map[core.Language]core.AttemptID, len(core.SupportedLanguages))
+	for _, language := range core.SupportedLanguages {
+		a.attempts[language] = 1
+	}
 	a.attemptCancels = make(map[core.Language]context.CancelFunc)
 	a.attemptContexts = make(map[core.Language]context.Context)
-	for _, language := range []core.Language{core.English, core.Spanish, core.French} {
+	for _, language := range core.SupportedLanguages {
 		child, stop := context.WithCancel(ctx)
 		a.attemptContexts[language], a.attemptCancels[language] = child, stop
 	}
@@ -129,7 +132,7 @@ func (a *App) Lookup(query string) (string, error) {
 	return string(id), nil
 }
 func (a *App) RetryLanguage(id, query string, language core.Language) error {
-	if language != core.English && language != core.Spanish && language != core.French {
+	if !core.IsSupportedLanguage(language) {
 		return fmt.Errorf("unsupported language")
 	}
 	a.mu.Lock()
@@ -361,14 +364,15 @@ func main() {
 	installer := &adapters.Installer{Dir: filepath.Join(xdg.DataHome, "wdict", "dictionaries")}
 	spanish := &adapters.Installer{Dir: installer.Dir, Language: core.Spanish}
 	french := &adapters.Installer{Dir: installer.Dir, Language: core.French}
+	german := &adapters.Installer{Dir: installer.Dir, Language: core.German}
 	go func() {
-		for _, i := range []*adapters.Installer{installer, spanish, french} {
+		for _, i := range []*adapters.Installer{installer, spanish, french, german} {
 			if err := i.Recover(); err != nil {
 				log.Printf("dictionary recovery: %v", err)
 			}
 		}
 	}()
-	catalog := &adapters.Catalog{English: installer, Spanish: spanish, French: french}
+	catalog := &adapters.Catalog{English: installer, Spanish: spanish, French: french, German: german}
 	memory := &adapters.MemoryCache{}
 	disk := diskCache(os.UserCacheDir)
 	piperDir := filepath.Join(xdg.DataHome, "wdict", "piper")
@@ -388,18 +392,18 @@ func main() {
 		}
 	}
 	playback := &core.PronunciationAudioService{Piper: piper, Voices: espeak, Player: &adapters.NativeAudioPlayer{}}
-	bilingual := &core.BilingualService{Sources: sourceResolver{english: core.LanguageSources{Offline: &adapters.OfflineDictionary{IFO: installer.CurrentIFO(), Source: adapters.DictionarySourceInfo}, Online: adapters.OnlineDictionary{}, Provider: "free-dictionary-api"}, spanish: core.LanguageSources{Offline: &adapters.OfflineDictionary{IFO: spanish.CurrentIFO(), Source: adapters.SpanishDictionarySourceInfo, Language: core.Spanish}, Online: adapters.SpanishOnlineDictionary{}, Provider: "spanish-wiktionary"}, french: core.LanguageSources{Offline: &adapters.OfflineDictionary{IFO: french.CurrentIFO(), Source: adapters.FrenchDictionarySourceInfo, Language: core.French}, Online: adapters.FrenchOnlineDictionary{}, Provider: "french-wiktionary"}}, Memory: memory, Disk: disk, Clock: clock{}}
+	languages, err := newLanguageSetup(languageWirings(installer, spanish, french, german))
+	if err != nil {
+		log.Fatal(err)
+	}
+	bilingual := &core.BilingualService{Sources: languages.sources, Memory: memory, Disk: disk, Clock: clock{}}
 	appService := &App{
 		dictionaries:  &core.DictionaryService{Catalog: catalog, Installer: catalog},
 		playback:      playback,
 		voices:        &core.VoiceService{Catalog: voicePacks, Installer: voicePacks},
 		bilingual:     bilingual,
-		dictionaryIFO: map[core.Language]string{core.English: installer.CurrentIFO(), core.Spanish: spanish.CurrentIFO(), core.French: french.CurrentIFO()},
-		alternatives: map[core.Language]core.Alternatives{
-			core.English: &core.AlternativesService{Index: &adapters.StarDictHeadwordIndex{IFO: installer.CurrentIFO(), Language: core.English}},
-			core.Spanish: &core.AlternativesService{Index: &adapters.StarDictHeadwordIndex{IFO: spanish.CurrentIFO(), Language: core.Spanish}},
-			core.French:  &core.AlternativesService{Index: &adapters.StarDictHeadwordIndex{IFO: french.CurrentIFO(), Language: core.French}},
-		},
+		dictionaryIFO: languages.dictionaryIFO,
+		alternatives:  languages.alternatives,
 	}
 
 	root, err := fs.Sub(assets, "frontend/build")
@@ -422,17 +426,67 @@ func main() {
 	}
 }
 
-type sourceResolver struct{ english, spanish, french core.LanguageSources }
+// languageWiring is how main wires one supported language: the installer that
+// owns its dictionary files, the offline source and the online provider.
+type languageWiring struct {
+	installer       *adapters.Installer
+	offlineLanguage core.Language // "" for English, which the offline dictionary expects
+	source          core.Source
+	online          core.DictionarySource
+	provider        core.ProviderID
+}
+
+// languageWirings returns the wiring of every language main supports.
+func languageWirings(english, spanish, french, german *adapters.Installer) map[core.Language]languageWiring {
+	return map[core.Language]languageWiring{
+		core.English: {installer: english, source: adapters.DictionarySourceInfo, online: adapters.OnlineDictionary{}, provider: "free-dictionary-api"},
+		core.Spanish: {installer: spanish, offlineLanguage: core.Spanish, source: adapters.SpanishDictionarySourceInfo, online: adapters.SpanishOnlineDictionary{}, provider: "spanish-wiktionary"},
+		core.French:  {installer: french, offlineLanguage: core.French, source: adapters.FrenchDictionarySourceInfo, online: adapters.FrenchOnlineDictionary{}, provider: "french-wiktionary"},
+		core.German:  {installer: german, offlineLanguage: core.German, source: adapters.GermanDictionarySourceInfo, online: adapters.GermanOnlineDictionary{}, provider: "german-wiktionary"},
+	}
+}
+
+// languageSetup holds what main builds for every language in core.SupportedLanguages.
+type languageSetup struct {
+	sources       sourceResolver
+	dictionaryIFO map[core.Language]string
+	alternatives  map[core.Language]core.Alternatives
+}
+
+// newLanguageSetup builds the sources, dictionary paths and alternatives for each
+// supported language. A supported language without wiring is an error.
+func newLanguageSetup(wirings map[core.Language]languageWiring) (languageSetup, error) {
+	setup := languageSetup{
+		sources:       sourceResolver{sources: make(map[core.Language]core.LanguageSources, len(core.SupportedLanguages))},
+		dictionaryIFO: make(map[core.Language]string, len(core.SupportedLanguages)),
+		alternatives:  make(map[core.Language]core.Alternatives, len(core.SupportedLanguages)),
+	}
+	for _, language := range core.SupportedLanguages {
+		wiring, ok := wirings[language]
+		if !ok || wiring.installer == nil {
+			return languageSetup{}, fmt.Errorf("no dictionary wiring for %s", language)
+		}
+		ifo := wiring.installer.CurrentIFO()
+		setup.dictionaryIFO[language] = ifo
+		setup.alternatives[language] = &core.AlternativesService{Index: &adapters.StarDictHeadwordIndex{IFO: ifo, Language: language}}
+		setup.sources.sources[language] = core.LanguageSources{
+			Offline:  &adapters.OfflineDictionary{IFO: ifo, Source: wiring.source, Language: wiring.offlineLanguage},
+			Online:   wiring.online,
+			Provider: wiring.provider,
+		}
+	}
+	return setup, nil
+}
+
+// sourceResolver resolves a supported language to the sources wired for it.
+type sourceResolver struct {
+	sources map[core.Language]core.LanguageSources
+}
 
 func (r sourceResolver) Resolve(language core.Language) (core.LanguageSources, error) {
-	switch language {
-	case core.English:
-		return r.english, nil
-	case core.Spanish:
-		return r.spanish, nil
-	case core.French:
-		return r.french, nil
-	default:
+	sources, ok := r.sources[language]
+	if !ok {
 		return core.LanguageSources{}, fmt.Errorf("unsupported language")
 	}
+	return sources, nil
 }

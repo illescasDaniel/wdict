@@ -41,14 +41,14 @@ A downloaded AppImage may require FUSE. Alternatively run `./wdict-x86_64.AppIma
 Install Go 1.26.4 or newer and the platform system prerequisites above (Node.js is not required). On Linux, run:
 
 ```sh
-go install -tags gtk3 github.com/illescasDaniel/wdict@v0.11.0
+go install -tags gtk3 github.com/illescasDaniel/wdict@v0.12.0
 wdict
 ```
 
 On macOS, the GTK build tag is unnecessary:
 
 ```sh
-go install github.com/illescasDaniel/wdict@v0.11.0
+go install github.com/illescasDaniel/wdict@v0.12.0
 wdict
 ```
 

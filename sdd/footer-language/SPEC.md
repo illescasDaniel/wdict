@@ -4,7 +4,7 @@ title: Fixed footer and interface language specification
 summary: Spec for the always-visible footer and choosing English or Spanish for the interface
 type: reference
 status: current
-updated: 2026-11-18
+updated: 2026-12-08
 verified: 2026-11-18 d4efef4
 covers: [frontend/src/**, frontend/build/**]
 related: []
@@ -27,6 +27,7 @@ sdd-covers: [frontend/src/**]
 - **Spec approved:** 2026-11-04 (chat; `src:cb4e45d81b39aa662285`).
 - **Related:** Existing bilingual lookup and appearance features remain in effect.
 - **Amendment approved:** 2026-11-06 (chat): result order follows interface language.
+- **Amended by SDD-015 (German support), 2026-12-08:** the interface language list now also offers German (`de`), saved as `de`. The English and Spanish behaviour above applies unchanged to `en` and `es`; the rule that results follow the interface language applies to German too.
 
 ## Design decisions
 

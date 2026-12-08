@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Wireframe · German language support</title>
+<style>
+body{margin:0;padding:20px;background:#f4f7f8;font:14px/1.45 system-ui,sans-serif;color:#172b3a;display:flex;gap:24px;align-items:flex-start}
+.cap{font-weight:700;margin:0 0 8px;font-size:13px;color:#405766}
+.frame{width:390px;height:560px;background:#fff;border:1px solid #b8c8ce;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.bar{padding:12px 14px;border-bottom:1px solid #b8c8ce}
+.bar h1{font-size:16px;margin:0}
+.field{margin:10px 14px 0;font-size:12px;color:#405766}
+.input{margin:4px 14px 0;padding:8px 10px;border:1px solid #b8c8ce;border-radius:8px;font-size:13px;color:#405766}
+.btn{margin:8px 14px 0;align-self:flex-start;border:1.5px solid #126451;background:#126451;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px}
+.group{margin:12px 14px 0;font-size:12px}
+.group h2{font-size:12px;margin:0 0 4px;color:#405766}
+.def{padding:8px 10px;border:1px solid #edf4f3;border-radius:8px;font-size:12px}
+.msg{margin:12px 14px 0;padding:10px 12px;border:1.5px dashed #f43f5e;border-radius:8px;background:#fff1f3;color:#8a1d33;font-size:12px}
+.retry{margin:6px 14px 0;color:#126451;font-weight:600;font-size:12px}
+.footer{margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid #b8c8ce;font-size:12px;color:#405766}
+.sel{border:1px solid #b8c8ce;border-radius:6px;padding:4px 6px;background:#fff}
+.menu{position:absolute;bottom:44px;left:90px;width:150px;border:1px solid #b8c8ce;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);font-size:12px}
+.menu div{padding:6px 10px}
+.menu .on{font-weight:700;color:#126451}
+</style></head>
+<body>
+<div><p class="cap">Success · interface in German, German result shown first</p>
+<div class="frame" id="wf-de-success" style="position:relative">
+  <div class="bar"><h1>Nachschlagen</h1></div>
+  <div class="field" id="wf-query-label">Wort oder Ausdruck</div>
+  <div class="input">Hund</div>
+  <span class="btn" id="wf-lookup-btn">Nachschlagen</span>
+  <div class="group" id="wf-group-de"><h2>Deutsch · Hund</h2><div class="def">Haustier aus der Familie der Hunde (Canidae).</div></div>
+  <div class="group" id="wf-group-en"><h2>Englisch · dog</h2><div class="def">A domesticated carnivore kept as a pet.</div></div>
+  <div class="footer"><span>Sprache <span class="sel" id="wf-lang-select">Deutsch ▾</span></span><span>Erscheinungsbild</span></div>
+  <div class="menu" id="wf-lang-menu"><div>English</div><div>Español</div><div>Français</div><div class="on">Deutsch</div></div>
+</div></div>
+<div><p class="cap">F1 · German online lookup unavailable: other results stay</p>
+<div class="frame" id="wf-de-f1">
+  <div class="bar"><h1>Nachschlagen</h1></div>
+  <div class="field">Wort oder Ausdruck</div>
+  <div class="input">Hund</div>
+  <span class="btn" id="wf-lookup-btn-f1">Nachschlagen</span>
+  <div class="msg" id="wf-de-f1-msg">Online-Suche auf Deutsch nicht verfügbar.</div>
+  <div class="retry" id="wf-retry-de">Erneut auf Deutsch versuchen</div>
+  <div class="group" id="wf-group-en-f1"><h2>Englisch · dog</h2><div class="def">A domesticated carnivore kept as a pet.</div></div>
+  <div class="footer"><span>Sprache <span class="sel">Deutsch ▾</span></span><span>Erscheinungsbild</span></div>
+</div></div>
+</body></html>

@@ -241,3 +241,19 @@ func TestGivenVersionVariableWhenCallingAppVersionThenReturnsResolvedVersion(t *
 		t.Errorf("got %q, want 3.4.5", got)
 	}
 }
+
+func TestGivenSupportedLanguagesWhenResolvedThenEachHasSources(t *testing.T) {
+	// Given (G10): every supported language is wired from its installer.
+	dir := t.TempDir()
+	setup, err := newLanguageSetup(languageWirings(&adapters.Installer{Dir: dir}, &adapters.Installer{Dir: dir, Language: core.Spanish}, &adapters.Installer{Dir: dir, Language: core.French}, &adapters.Installer{Dir: dir, Language: core.German}))
+	if err != nil {
+		t.Fatalf("wiring: %v", err)
+	}
+	// When each supported language is resolved, then it has an offline source and no error.
+	for _, language := range core.SupportedLanguages {
+		sources, resolveErr := setup.sources.Resolve(language)
+		if resolveErr != nil || sources.Offline == nil {
+			t.Fatalf("%s: sources=%+v err=%v", language, sources, resolveErr)
+		}
+	}
+}
