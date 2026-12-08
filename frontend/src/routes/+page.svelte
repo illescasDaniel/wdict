@@ -685,13 +685,11 @@
             <p role="status">{t("checkingAlternatives")}</p>
           {:else if alternatives[language]?.Status === "timed_out"}
             <p role="status">{t("alternativesTimedOut")}</p>
-            {#if language === "de"}
-              <button onclick={() => retryLanguage(language)}
-                >{t("retryLanguage", {
-                  language: t(languageKey(language)),
-                })}</button
-              >
-            {/if}
+            <button onclick={() => retryLanguage(language)}
+              >{t("retryLanguage", {
+                language: t(languageKey(language)),
+              })}</button
+            >
           {:else if alternatives[language]?.Status === "unavailable"}
             <p role="status">
               {t("alternativesUnavailable")}
@@ -699,13 +697,11 @@
                 {t("alternativesNeedDictionary")}
               {/if}
             </p>
-            {#if language === "de"}
-              <button onclick={() => retryLanguage(language)}
-                >{t("retryLanguage", {
-                  language: t(languageKey(language)),
-                })}</button
-              >
-            {/if}
+            <button onclick={() => retryLanguage(language)}
+              >{t("retryLanguage", {
+                language: t(languageKey(language)),
+              })}</button
+            >
           {:else if alternatives[language]?.Status === "ready"}
             {#if alternatives[language].BaseForms?.length}
               <div class="alternative-group">

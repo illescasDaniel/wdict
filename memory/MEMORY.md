@@ -85,3 +85,4 @@ Converted 2026-11-16 from the agemem project memory (the old files and `.agemem/
 - [German tier order](notes/german-tier-order-stardict.md) decision 2026-12-08
 - [eSpeak mnemonic charset for German (superseded)](notes/espeak-mnemonic-charset-german.md) decision 2026-12-08
 - [eSpeak mnemonic charset reverted](notes/espeak-mnemonic-charset-reverted.md) decision 2026-12-08
+- [Suggestion retry in every language](notes/german-retry-every-language.md) decision 2026-12-08

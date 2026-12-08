@@ -2,12 +2,12 @@
 Updated: 2026-12-08
 
 ## Doing
-- Releasing 0.12.0 (German support): Opus review passed with the fixes; S16 approved and S13 accepted as a known gap by the user; committing on develop, PR to main, release workflow.
+- Publishing 0.12.0 (German support): SDD-015 done; S9 change (retry in every language) approved and implemented; commit on develop, PR #2 to main, then release workflow.
 
 ## Done recently
-- German feature built: G13 kept as a Build note, G14 kept as a genuine miss (decided by Sonnet at the user request; memory notes german-g13-g14-decided).
-- Gate `go tool task test` and e2e (14/14) pass on develop, not committed.
-- Known gap for release notes: German copy not yet reviewed by a native speaker.
+- S9 change approved and implemented; gate and e2e pass (note notes/german-retry-every-language.md)
+- sdd/INDEX.md regenerated with the skill repo's sdd_index.py
+- Known gap for release notes: German copy not yet native-speaker reviewed (accepted by the user)
 
 ## Next
-- After the 0.12.0 release: set sdd-status of SDD-015 to done; re-measure S13 on a quiet machine; native-speaker review of German copy; regenerate sdd/INDEX.md when its generator is available.
+- After the 0.12.0 release: re-measure S13 on a quiet machine; native-speaker review of German copy; adapt the SDD tooling to sdd-2 for the next feature.

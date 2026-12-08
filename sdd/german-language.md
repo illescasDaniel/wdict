@@ -1,8 +1,8 @@
 ---
 sdd-id: SDD-015
 sdd-summary: German language support: German interface, German dictionary lookup, German base-form suggestions and an optional German voice
-sdd-status: in-progress
-sdd-updated: 2026-12-04
+sdd-status: done
+sdd-updated: 2026-12-08
 sdd-covers: [frontend/src/language.js, frontend/src/routes/+page.svelte, internal/adapters/catalog.go, internal/adapters/install.go, internal/adapters/voices_catalog.go, internal/core/fold.go, internal/core/alternatives_service.go, main.go]
 ---
 
@@ -190,7 +190,7 @@ Sixteen scenarios cover success, F1 to F6, matching, preference, trust and voice
 
 Before architecture: the German eSpeak table must be built and verified against `espeak-ng`, and the online provider's feasibility checked. If either fails, the design returns for approval.
 
-**Gate:** Spec approved 2026-12-04, including S16 (see Approvals).
+**Gate:** Spec approved 2026-12-04, including S16; S9 changed and approved 2026-12-08 (suggestion retry in every language; see Approvals).
 
 ### Detailed report
 
@@ -227,7 +227,7 @@ Before architecture: the German eSpeak table must be built and verified against 
 
 **S8 · F5 · German text missing.** *Given* a German translation key is missing, *when* the screen shows that message, *then* the English string appears and no key name is shown.
 
-**S9 · F6 · Suggestions unavailable or timed out.** *Given* the suggestion pass errors or exceeds 2 s, *when* a German miss is shown, *then* „Vorschläge sind derzeit nicht verfügbar.“ or „Die Vorschläge haben die Zeitgrenze überschritten.“ shows with a retry, no partial list appears, and the miss stays a miss.
+**S9 · F6 · Suggestions unavailable or timed out.** *Given* the suggestion pass errors or exceeds 2 s, *when* a miss is shown in any interface language (German, English, Spanish or French), *then* the localized "unavailable" or "timed out" message shows with a retry button, no partial list appears, and the miss stays a miss. Proposed change (G4): the retry button was German-only in `frontend/src/routes/+page.svelte`; it applies to every language once this change is approved.
 
 **S10 · Shared fold.** *Given* the index has `Schön` and `schon`, *when* the user searches `schon`, *then* both headwords appear as stored. *Given* `Straße` is indexed, *when* the user searches `Strasse`, *then* it is found.
 
@@ -529,7 +529,7 @@ Findings:
 - G1 · fixed (option A), no blocker. `espeak.go:70` is identical to a0bfc55; the `_|IC` case is gone from `german_test.go`; `german_scenarios_test.go:445` strips `_|` and `_`. Residual: the golden test cannot see the missing word-start marker, so audible effect depends on the S7 and S16 listening check. Blocks publishing: no.
 - G2 · fixed. `docs/guides/data-and-sources.md:9` covers both German files; German offline and online paragraphs at `:23` and `:27`. Blocks publishing: no.
 - G3 · fixed. `german_html.go:65-92` reads only the German h2 section; caller at `german.go:102`. New test `german_test.go:139` returns an error when the marker sits in an English section. Blocks publishing: no.
-- G4 · open, low, non-blocking. `+page.svelte:688` and `:702` gate the retry on `language === "de"`. Spec S9 is German-scoped, so the user decides. Blocks publishing: no.
+- G4 · resolved 2026-12-08 by the approved S9 change (retry in every language; tests in `german.test.js` and `page.test.js`). `+page.svelte:688` and `:702` gate the retry on `language === "de"`. Spec S9 is German-scoped, so the user decides. Blocks publishing: no.
 - G5 · fixed. Architecture R10 text (page `:360`) matches the code. Blocks publishing: no.
 - G6 · open, medium, record (criterion 6). Verify `:506` discloses that the first verdict's text is unrecoverable, so "paste verbatim" cannot be met. Fix to pass: the user accepts the disclosed gap in chat and the Verify tab records that acceptance. Blocks acceptance: yes, until accepted.
 - G7 · new, low, record (criterion 6). Architecture Q7 (page `:313`) still says to widen the check to `_` and `|`, and the file-plan row at `:387` still reads as applicable. Fix to pass: amend Q7 to record option A with the user's decision and date, and mark `:387` not applied. Blocks publishing: yes (one edit).
@@ -587,7 +587,7 @@ Limitations and rule breaches:
 
 ## Approvals
 
-> status: n/a
+> status: approved
 
 ### At a glance
 
@@ -601,3 +601,4 @@ The record stays empty until the user approves in chat. Add one row per approval
 | Spec | 2026-12-04 | Spec tab as rendered: S1 to S15, proposed thresholds, traceability, out of scope | "Spec approved" |
 | Architecture | 2026-12-04 | Architecture tab with Q5 to Q8 recommendations. Q5 takes effect only after S16 is re-approved | "approve architecture with your recommendations" |
 | Spec re-approval (S16) | 2026-12-04 | Spec with S16 (Piper success) added | "spec re-approved" |
+| Spec change (S9) | 2026-12-08 | S9 suggestion retry applies to every interface language (German, English, Spanish, French), not only German. Resolves G4 | "Approve S9 change" |

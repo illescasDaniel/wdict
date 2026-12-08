@@ -217,6 +217,28 @@ describe('German support', () => {
 		expect(group.getByRole('button', { name: 'Erneut auf Deutsch versuchen' })).toBeTruthy();
 	});
 
+	it.each([
+		['english', 'unavailable', 'en', 'English', 'house', 'Suggestions are unavailable right now.', 'Retry English'],
+		['english', 'timed_out', 'en', 'English', 'house', 'Suggestions timed out.', 'Retry English'],
+		['spanish', 'unavailable', 'es', 'Spanish', 'casa', 'Suggestions are unavailable right now.', 'Retry Spanish'],
+		['spanish', 'timed_out', 'es', 'Spanish', 'casa', 'Suggestions timed out.', 'Retry Spanish'],
+		['french', 'unavailable', 'fr', 'French', 'maison', 'Suggestions are unavailable right now.', 'Retry French'],
+		['french', 'timed_out', 'fr', 'French', 'maison', 'Suggestions timed out.', 'Retry French']
+	])('given_%s_suggestions_%s_when_miss_shown_then_retry_is_offered', async (_name, status, language, heading, word, message, retryName) => {
+		// given
+		await startSearch(word);
+		for (const other of ['en', 'es', 'fr', 'de']) {
+			deliverLookup(outcome(other, { Status: 'not_found' }, { query: word }));
+		}
+		const group = within(await waitFor(() => screen.getByRole('heading', { name: heading }).closest('article')));
+		// when
+		deliverAlternatives(suggestions({ Query: word, Language: language, Status: status }));
+		// then
+		expect(await group.findByText(message)).toBeTruthy();
+		await userEvent.click(group.getByRole('button', { name: retryName }));
+		expect(call).toHaveBeenCalledWith('RetryLanguage', 'search-1', word, language);
+	});
+
 	it('given_german_entry_with_markup_or_javascript_links_when_shown_then_markup_is_text_and_links_are_inactive', async () => {
 		// given
 		await searchInGerman('Haus');

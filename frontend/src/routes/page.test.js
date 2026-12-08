@@ -247,7 +247,6 @@ describe("lookup and offline dictionary UI", () => {
     });
     await screen.findByText("Libro de palabras");
     expect(screen.queryByText(/English online lookup unavailable/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Retry English" })).toBeNull();
   });
   it("given_silent_502_and_spanish_result_when_looking_up_then_no_english_error_is_shown", async () => {
     mockBackend(async (method) =>
