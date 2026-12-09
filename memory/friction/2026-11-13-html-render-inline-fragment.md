@@ -1,3 +1,10 @@
+---
+date: 2026-11-13
+area: html_render
+severity: wrong-result
+status: open
+---
+
 # SDD inline renders in T3 Code showed broken when passed as a file path
 
 On 2026-11-13, in a T3 Code session (model provider opencode-go), the sdd-html-feature Design render point was passed to `html_render` as a `path` pointing at the `inline_view.py` output wrapped in a minimal document shell (`/tmp/opencode/audio-design-wrap.html`). The user reported the page "didn't render correctly inline", and said the same failure had happened in other sessions that used opencode models. `html_preview` on the same file rendered correctly (contentHeight 1216, valid screenshot), so the document itself was fine — the failure is specific to the inline attachment pipeline, not the HTML.

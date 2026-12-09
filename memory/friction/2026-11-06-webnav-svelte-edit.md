@@ -1,3 +1,10 @@
+---
+date: 2026-11-06
+area: webnav
+severity: missing-feature
+status: open
+---
+
 # webnav edit rejects .svelte files
 
 - **Date:** 2026-11-06
